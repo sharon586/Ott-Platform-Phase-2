@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Player — ArcticStream</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .player-layout {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 1.5rem;
+    }
+    @media (max-width: 900px) { .player-layout { grid-template-columns: 1fr; } }
+
+    .player-wrap {
+      background: #000;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      position: relative;
+      aspect-ratio: 16/9;
+      border: 1px solid var(--border);
+    }
+
+    #video-el {
+      width: 100%; height: 100%;
+      background: #000;
+      display: block;
+    }
+
+    .player-error {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: var(--arctic-900);
+      color: var(--text-secondary);
+      gap: 1rem; text-align: center; padding: 2rem;
+    }
+    .player-error-icon { font-size: 3rem; }
+
+    .player-info { padding: 1.25rem 0; }
+    .player-title { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .player-meta { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; color: var(--text-secondary); font-size: 0.875rem; }
+    .player-desc { margin-top: 1rem; color: var(--text-secondary); line-height: 1.7; font-size: 0.9rem; }
+
+    .player-actions { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
+
+    .api-key-notice {
+      background: var(--teal-glow);
+      border: 1px solid rgba(45,212,191,0.25);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      font-size: 0.875rem;
+      color: var(--teal-400);
+      margin-bottom: 1rem;
+    }
+    .api-key-notice strong { display: block; margin-bottom: 0.25rem; }
+
+    .sidebar-section { margin-bottom: 1.5rem; }
+    .sidebar-title { font-family: var(--font-display); font-weight: 600; margin-bottom: 0.875rem; font-size: 0.95rem; display: flex; align-items: center; gap: 6px; }
+    .sidebar-title::before { content: ''; width: 3px; height: 14px; background: var(--teal-400); border-radius: 2px; display: block; }
+  </style>
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <div class="main-content">
+    <div id="loading-state" class="loading-overlay" style="min-height:400px">
+      <div class="spinner"></div><span>Loading player…</span>
+    </div>
+
+    <div id="player-area" class="hidden">
+      <div class="player-layout">
+        <!-- Left: player -->
+        <div>
+          <!-- API Key notice -->
+          <div class="api-key-notice" id="key-notice" style="display:none">
+            <strong>🔑 API Key Required for Streaming</strong>
+            You need an active API key to stream content. <a href="profile.html#apikeys" class="text-teal">Manage API Keys →</a>
+          </div>
+
+          <div class="player-wrap">
+            <video id="video-el" controls preload="metadata">
+              Your browser does not support HTML5 video.
+            </video>
+            <div class="player-error hidden" id="player-error">
+              <div class="player-error-icon">⚠</div>
+              <h3>Cannot Stream Content</h3>
+              <p id="player-error-msg">An API key is required. Please generate one in your profile.</p>
+              <a href="profile.html#apikeys" class="btn btn-primary">Generate API Key</a>
+            </div>
+          </div>
+
+          <div class="player-info">
+            <h1 class="player-title" id="content-title">Loading…</h1>
+            <div class="player-meta" id="content-meta"></div>
+            <p class="player-desc" id="content-desc"></p>
+            <div class="player-actions">
+              <button class="btn btn-secondary btn-sm" onclick="toggleFavorite()">
+                <span id="fav-icon">♡</span> <span id="fav-label">Add to Favorites</span>
+              </button>
+              <a href="browse.html" class="btn btn-ghost btn-sm">← Back to Browse</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: sidebar -->
+        <div>
+          <div class="card">
+            <div class="sidebar-section">
+              <div class="sidebar-title">Content Details</div>
+              <div id="details-list" style="display:flex;flex-direction:column;gap:0.625rem"></div>
+            </div>
+            <hr class="divider">
+            <div class="sidebar-section">
+              <div class="sidebar-title">Your API Key</div>
+              <div id="key-status"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    requireAuth();
+    document.getElementById('navbar').innerHTML = buildNavbar('browse');
+
+    const params = new URLSearchParams(location.search);
+    const contentId = parseInt(params.get('id'));
+    if (!contentId) window.location.href = 'browse.html';
+
+    let content = null;
+    let isFavorite = false;
+
+    function detailRow(label, value) {
+      return value ? `
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem">
+          <span class="text-xs text-muted">${label}</span>
+          <span class="text-sm" style="text-align:right">${value}</span>
+        </div>` : '';
+    }
+
+    async function init() {
+      try {
+        content = await api.getContent(contentId);
+        document.title = `${content.title} — ArcticStream`;
+
+        // Title and meta
+        document.getElementById('content-title').textContent = content.title;
+        document.getElementById('content-desc').textContent = content.description || 'No description available.';
+        document.getElementById('content-meta').innerHTML = `
+          <span class="tag tag-teal">${typeIcon(content.content_type)} ${content.content_type}</span>
+          ${content.genre ? `<span class="tag tag-blue">${content.genre}</span>` : ''}
+          ${planBadge(content.required_plan)}
+          ${content.release_year ? `<span>${content.release_year}</span>` : ''}
+          <span>${formatDuration(content.duration_seconds)}</span>
+          <span>👁 ${content.view_count} views</span>`;
+
+        document.getElementById('details-list').innerHTML = [
+          detailRow('Type', content.content_type),
+          detailRow('Genre', content.genre),
+          detailRow('Director', content.director),
+          detailRow('Year', content.release_year),
+          detailRow('Duration', formatDuration(content.duration_seconds)),
+          detailRow('Plan Required', content.required_plan),
+          detailRow('Total Views', content.view_count),
+        ].join('');
+
+        // Check favorite
+        try {
+          const favs = await api.getFavorites();
+          isFavorite = favs.some(f => f.content_id === contentId);
+          updateFavBtn();
+        } catch {}
+
+        // Check API key
+        const apiKey = Auth.getApiKey();
+        const keyStatusEl = document.getElementById('key-status');
+
+        if (!apiKey) {
+          document.getElementById('key-notice').style.display = 'block';
+          document.getElementById('video-el').classList.add('hidden');
+          document.getElementById('player-error').classList.remove('hidden');
+          keyStatusEl.innerHTML = `<div class="alert alert-warning">⚠ No API key set. <a href="profile.html#apikeys" class="text-teal">Generate one →</a></div>`;
+        } else {
+          keyStatusEl.innerHTML = `<div class="alert alert-success">✓ API key active</div>
+            <div class="text-xs text-muted mt-2">Key: ${apiKey.substring(0, 14)}…</div>`;
+          setupVideo(apiKey);
+        }
+
+        document.getElementById('loading-state').classList.add('hidden');
+        document.getElementById('player-area').classList.remove('hidden');
+
+      } catch (err) {
+        document.getElementById('loading-state').innerHTML = `
+          <div class="alert alert-error">Failed to load: ${err.message}</div>
+          <a href="browse.html" class="btn btn-secondary mt-4">← Back to Browse</a>`;
+      }
+    }
+
+    function setupVideo(apiKey) {
+      const token = Auth.getToken();
+      const videoEl = document.getElementById('video-el');
+      const streamUrl = `${api.streamVideoUrl(contentId)}`;
+
+      // We fetch the video manually with headers and create blob URL for Auth
+      // Modern browsers block custom headers on <video> src, so we stream via fetch
+      videoEl.src = streamUrl;
+
+      // Add auth headers via fetch interception alternative: use URL with query params
+      // Since fetch with blob is complex for streaming, use direct URL approach
+      // and set headers by fetching with credentials
+      // Best approach for range requests: proxy through service worker or use blob
+
+      // Simple approach: attach headers to request
+      setupStreamWithAuth(streamUrl, apiKey, token, videoEl);
+    }
+
+    async function setupStreamWithAuth(url, apiKey, token, videoEl) {
+      try {
+        // Test access first
+        const testRes = await fetch(url, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'X-API-Key': apiKey,
+            'Range': 'bytes=0-1',
+          },
+        });
+
+        if (!testRes.ok) {
+          const data = await testRes.json().catch(() => ({}));
+          throw new Error(data.detail || `HTTP ${testRes.status}`);
+        }
+
+        // For full streaming, we construct a blob URL for initial load
+        // and use the video's native range requests capability via a proxy approach
+        // The simplest production approach: use a service worker
+        // For this project we'll use MediaSource API for chunked streaming
+
+        // Create streaming object URL
+        const blob = await fetch(url, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'X-API-Key': apiKey,
+          }
+        }).then(r => r.blob());
+
+        videoEl.src = URL.createObjectURL(blob);
+        videoEl.load();
+
+        // Track progress
+        videoEl.addEventListener('timeupdate', () => {
+          if (Math.floor(videoEl.currentTime) % 15 === 0 && videoEl.currentTime > 0) {
+            api.updateProgress(contentId, Math.floor(videoEl.currentTime), false).catch(() => {});
+          }
+        });
+        videoEl.addEventListener('ended', () => {
+          api.updateProgress(contentId, Math.floor(videoEl.duration || 0), true).catch(() => {});
+        });
+
+      } catch (err) {
+        document.getElementById('video-el').classList.add('hidden');
+        document.getElementById('player-error').classList.remove('hidden');
+        document.getElementById('player-error-msg').textContent = err.message;
+      }
+    }
+
+    function updateFavBtn() {
+      document.getElementById('fav-icon').textContent = isFavorite ? '♥' : '♡';
+      document.getElementById('fav-label').textContent = isFavorite ? 'Remove Favorite' : 'Add to Favorites';
+    }
+
+    async function toggleFavorite() {
+      try {
+        if (isFavorite) {
+          await api.removeFavorite(contentId);
+          isFavorite = false;
+          showToast('Removed from favorites', 'info');
+        } else {
+          await api.addFavorite(contentId);
+          isFavorite = true;
+          showToast('Added to favorites ♥', 'success');
+        }
+        updateFavBtn();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    init();
+  </script>
+</body>
+</html>

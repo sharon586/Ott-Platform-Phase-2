@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plans — ArcticStream</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .plans-header { text-align: center; margin-bottom: 3rem; }
+    .plans-header h1 { font-family: var(--font-display); font-size: 2.25rem; font-weight: 700; margin-bottom: 0.75rem; }
+    .plans-header p { color: var(--text-secondary); font-size: 1rem; max-width: 500px; margin: 0 auto; }
+    .plans-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; max-width: 960px; margin: 0 auto 3rem; }
+    .plan-card {
+      background: var(--surface-1); border: 1px solid var(--border);
+      border-radius: var(--radius-xl); padding: 2rem; position: relative;
+      transition: all 0.3s; display: flex; flex-direction: column;
+    }
+    .plan-card:hover { border-color: var(--border-hover); transform: translateY(-4px); box-shadow: var(--shadow-glow); }
+    .plan-card.current { border-color: var(--teal-400); box-shadow: 0 0 0 1px var(--teal-400), var(--shadow-glow); }
+    .plan-card.featured { background: linear-gradient(160deg, var(--arctic-800), var(--arctic-700)); border-color: var(--teal-400); }
+    .plan-badge-top { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); color: var(--arctic-950); padding: 3px 16px; border-radius: 100px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+    .current-badge-top { position: absolute; top: -12px; right: 1.5rem; background: var(--success); color: white; padding: 3px 12px; border-radius: 100px; font-size: 0.7rem; font-weight: 700; }
+    .plan-icon { font-size: 2.5rem; margin-bottom: 1rem; }
+    .plan-name { font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .plan-price { display: flex; align-items: baseline; gap: 4px; margin-bottom: 0.375rem; }
+    .plan-price-amount { font-family: var(--font-display); font-size: 2.5rem; font-weight: 800; color: var(--teal-400); }
+    .plan-price-period { color: var(--text-secondary); font-size: 0.875rem; }
+    .plan-tagline { color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 1.5rem; }
+    .plan-features { list-style: none; margin-bottom: 2rem; flex: 1; display: flex; flex-direction: column; gap: 0.625rem; }
+    .plan-features li { display: flex; align-items: center; gap: 0.625rem; font-size: 0.875rem; color: var(--text-secondary); }
+    .plan-features li::before { content: '✓'; width: 18px; height: 18px; background: var(--teal-glow); color: var(--teal-400); border-radius: 50%; display: grid; place-items: center; font-size: 0.7rem; font-weight: 700; flex-shrink: 0; }
+    .current-sub-card { max-width: 960px; margin: 0 auto 2.5rem; }
+    .sub-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; }
+    .sub-detail-item { text-align: center; }
+    .sub-detail-value { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: var(--teal-400); }
+    .sub-detail-label { font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; }
+
+    /* Usage metrics */
+    .usage-section { max-width: 960px; margin: 0 auto 2rem; }
+    .usage-bar-wrap { background: var(--arctic-700); border-radius: 4px; height: 10px; overflow: hidden; margin-top: 6px; }
+    .usage-bar-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
+    .usage-fill-normal { background: linear-gradient(90deg, var(--teal-600), var(--teal-400)); }
+    .usage-fill-warning { background: linear-gradient(90deg, #f59e0b, #d97706); }
+    .usage-fill-exceeded { background: linear-gradient(90deg, var(--error), #dc2626); }
+    .usage-item { margin-bottom: 1rem; }
+    .usage-label-row { display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 4px; }
+    .warning-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 100px; font-size: 0.72rem; font-weight: 700; }
+    .warning-badge.warn { background: rgba(245,158,11,.15); color: #f59e0b; }
+    .warning-badge.exceeded { background: rgba(239,68,68,.15); color: var(--error); }
+
+    /* Proration preview */
+    .proration-box { background: var(--teal-glow); border: 1px solid rgba(45,212,191,0.25); border-radius: var(--radius-md); padding: 1rem; margin-top: 0.75rem; font-size: 0.875rem; }
+    .proration-row { display: flex; justify-content: space-between; padding: 3px 0; }
+    .proration-total { font-weight: 700; border-top: 1px solid rgba(45,212,191,0.3); margin-top: 6px; padding-top: 6px; color: var(--teal-400); }
+
+    /* Payment failure */
+    .payment-fail-card { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.25); border-radius: var(--radius-lg); padding: 1.5rem; max-width: 960px; margin: 0 auto 1.5rem; display: none; }
+    .payment-fail-card.visible { display: block; }
+
+    /* Expired state */
+    .expired-banner { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; max-width: 960px; margin: 0 auto 1.5rem; display: none; }
+    .expired-banner.visible { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+
+    /* Network error */
+    .network-error { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.25); border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1rem; display: none; }
+    .network-error.visible { display: flex; align-items: center; gap: 0.75rem; }
+
+    /* Confirm modal */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(2,11,20,0.85); backdrop-filter: blur(4px); z-index: 200; display: none; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--arctic-850); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 2rem; max-width: 460px; width: 100%; box-shadow: 0 20px 60px rgba(2,11,20,0.8); animation: slideUp 0.2s ease; }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .modal-title { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .modal-body { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.7; margin-bottom: 1.5rem; }
+    .modal-actions { display: flex; gap: 0.75rem; }
+  </style>
+</head>
+<body>
+  <div id="navbar"></div>
+  <div class="main-content">
+    <div class="plans-header">
+      <h1>Choose Your <span class="gradient-text">Plan</span></h1>
+      <p>Stream unlimited content. Cancel anytime. No hidden fees.</p>
+    </div>
+
+    <!-- Network error banner -->
+    <div class="network-error" id="network-error">
+      <span style="font-size:1.5rem">⚠</span>
+      <div style="flex:1">
+        <strong>Network Error</strong> — Could not connect to the server.
+        <span class="text-muted text-sm">Check your connection and try again.</span>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="retryLoad()">↺ Retry</button>
+    </div>
+
+    <!-- Payment failure banner -->
+    <div class="payment-fail-card" id="payment-fail">
+      <div style="display:flex;align-items:flex-start;gap:1rem">
+        <span style="font-size:2rem">❌</span>
+        <div style="flex:1">
+          <div style="font-family:var(--font-display);font-weight:700;margin-bottom:0.25rem;color:var(--error)">Payment Failed</div>
+          <div class="text-muted text-sm" id="payment-fail-msg">Your payment could not be processed. Please try again or use a different payment method.</div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="retryPayment()">↺ Retry Payment</button>
+      </div>
+    </div>
+
+    <!-- Subscription expired banner -->
+    <div class="expired-banner" id="expired-banner">
+      <div style="display:flex;align-items:center;gap:0.75rem">
+        <span style="font-size:1.5rem">⏰</span>
+        <div>
+          <div style="font-weight:700;color:#f59e0b">Your subscription has expired</div>
+          <div class="text-sm text-muted">You currently have Free plan access only. Renew to continue streaming premium content.</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="scrollToPlans()">Renew Now →</button>
+    </div>
+
+    <!-- Current subscription -->
+    <div class="current-sub-card">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Your Current Subscription</span>
+          <span id="current-plan-tag" class="tag tag-teal">Loading…</span>
+        </div>
+        <div class="sub-details" id="sub-details">
+          <div class="loading-overlay"><div class="spinner"></div></div>
+        </div>
+        <div id="paused-notice" style="display:none;margin-top:1rem">
+          <div class="alert alert-warning">⏸ Your subscription is currently <strong>paused</strong>. Contact admin to resume or it will auto-resume.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Usage Metrics -->
+    <div class="usage-section">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">📊 Usage Metrics</span>
+          <span class="text-muted text-sm" id="usage-period"></span>
+        </div>
+        <div id="usage-metrics">
+          <div class="loading-overlay"><div class="spinner"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="alert-area" style="max-width:960px;margin:0 auto 1rem"></div>
+
+    <!-- Plan cards -->
+    <div class="plans-grid" id="plans-grid">
+      <div class="loading-overlay" style="grid-column:1/-1"><div class="spinner"></div></div>
+    </div>
+
+    <!-- Cancel -->
+    <div style="text-align:center;max-width:960px;margin:0 auto">
+      <button id="cancel-btn" class="btn btn-danger hidden" onclick="openCancelModal()">
+        Downgrade to Free Plan
+      </button>
+      <p class="text-muted text-sm mt-2" id="cancel-hint"></p>
+    </div>
+  </div>
+
+  <!-- Cancellation Confirmation Modal -->
+  <div class="modal-overlay" id="cancel-modal">
+    <div class="modal">
+      <div class="modal-title">⚠ Cancel Subscription?</div>
+      <div class="modal-body">
+        Are you sure you want to downgrade to the <strong>Free plan</strong>?
+        <ul style="margin-top:0.75rem;padding-left:1.25rem;display:flex;flex-direction:column;gap:0.375rem">
+          <li>You will immediately lose access to Basic and Premium content</li>
+          <li>Your watch history and favorites will be preserved</li>
+          <li>You can re-subscribe anytime</li>
+        </ul>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" style="flex:1" onclick="closeCancelModal()">Keep My Plan</button>
+        <button class="btn btn-danger" style="flex:1" onclick="confirmCancel()" id="confirm-cancel-btn">Yes, Downgrade</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Proration Modal -->
+  <div class="modal-overlay" id="proration-modal">
+    <div class="modal">
+      <div class="modal-title" id="proration-title">Confirm Plan Change</div>
+      <div class="modal-body">
+        <div id="proration-details"></div>
+        <div class="proration-box" id="proration-preview"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" style="flex:1" onclick="closeProrationModal()">Cancel</button>
+        <button class="btn btn-primary" style="flex:1" id="confirm-proration-btn">Confirm Upgrade</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+  <script src="../js/api.js"></script>
+  <script>
+    requireAuth();
+    document.getElementById('navbar').innerHTML = buildNavbar('subscription');
+
+    let currentPlan = 'free';
+    let currentSub = null;
+    let pendingPlan = null;
+    let pendingDays = 30;
+    let retryPlanData = null;
+
+    const PLAN_PRICES = { free: 0, basic: 829, premium: 1659 };
+    const PLAN_RANK = { free: 0, basic: 1, premium: 2 };
+    const planTaglines = { free: 'Perfect for getting started', basic: 'Great for casual viewers', premium: 'The complete experience' };
+    const planIcons = { free: '🌊', basic: '⭐', premium: '💎' };
+
+    function scrollToPlans() {
+      document.getElementById('plans-grid').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // ── Network error handling ─────────────────────────────────────────────
+    function showNetworkError() { document.getElementById('network-error').classList.add('visible'); }
+    function hideNetworkError() { document.getElementById('network-error').classList.remove('visible'); }
+    function retryLoad() { hideNetworkError(); init(); }
+
+    // ── Payment retry simulation ───────────────────────────────────────────
+    function retryPayment() {
+      const btn = document.querySelector('#payment-fail .btn');
+      btn.disabled = true;
+      btn.textContent = 'Processing…';
+      setTimeout(function() {
+        btn.disabled = false; btn.textContent = '↺ Retry Payment';
+        showToast('Payment retry initiated. Please complete the payment.', 'info');
+      }, 2000);
+    }
+
+    // ── Load subscription ──────────────────────────────────────────────────
+    async function loadSubscription() {
+      try {
+        const sub = await api.getMySubscription();
+        currentSub = sub;
+        currentPlan = sub.plan;
+
+        const planClass = { free: 'tag-green', basic: 'tag-blue', premium: 'tag-gold' }[sub.plan] || 'tag-teal';
+        document.getElementById('current-plan-tag').className = 'tag ' + planClass;
+        document.getElementById('current-plan-tag').textContent = sub.plan.charAt(0).toUpperCase() + sub.plan.slice(1);
+
+        // Check expiry
+        const isExpired = sub.expires_at && new Date(sub.expires_at) < new Date();
+        if (isExpired && sub.plan !== 'free') {
+          document.getElementById('expired-banner').classList.add('visible');
+        }
+
+        // Check paused
+        if (sub.is_paused) {
+          document.getElementById('paused-notice').style.display = 'block';
+        }
+
+        document.getElementById('sub-details').innerHTML =
+          '<div class="sub-detail-item"><div class="sub-detail-value">' + sub.plan.charAt(0).toUpperCase() + sub.plan.slice(1) + '</div><div class="sub-detail-label">Current Plan</div></div>' +
+          '<div class="sub-detail-item"><div class="sub-detail-value">' + (sub.is_paused ? '⏸ Paused' : sub.is_active ? '✓ Active' : '✗ Inactive') + '</div><div class="sub-detail-label">Status</div></div>' +
+          '<div class="sub-detail-item"><div class="sub-detail-value">' + formatDate(sub.started_at) + '</div><div class="sub-detail-label">Started</div></div>' +
+          '<div class="sub-detail-item"><div class="sub-detail-value">' + (sub.expires_at ? formatDate(sub.expires_at) : '∞') + '</div><div class="sub-detail-label">Expires</div></div>';
+
+        if (sub.plan !== 'free' && !isExpired) {
+          document.getElementById('cancel-btn').classList.remove('hidden');
+          document.getElementById('cancel-hint').textContent = 'Downgrading removes access to premium content immediately.';
+        }
+
+        await loadUsageMetrics(sub);
+      } catch (err) {
+        showNetworkError();
+        document.getElementById('sub-details').innerHTML = '<p class="text-muted">Unable to load subscription. Check your connection.</p>';
+      }
+    }
+
+    // ── Usage metrics ──────────────────────────────────────────────────────
+    async function loadUsageMetrics(sub) {
+      const container = document.getElementById('usage-metrics');
+      const now = new Date();
+      document.getElementById('usage-period').textContent = now.toLocaleString('default', { month: 'long', year: 'numeric' });
+
+      try {
+        const history = await api.getHistory();
+        const favs = await api.getFavorites();
+
+        const LIMITS = {
+          free:    { streams: 10, favorites: 5, history: 20 },
+          basic:   { streams: 100, favorites: 50, history: 500 },
+          premium: { streams: 9999, favorites: 9999, history: 9999 },
+        };
+        const plan = sub.plan || 'free';
+        const limits = LIMITS[plan];
+
+        function usageBar(label, current, max, unit) {
+          const pct = max >= 9999 ? 100 : Math.min(100, Math.round((current / max) * 100));
+          const isUnlimited = max >= 9999;
+          const fillClass = isUnlimited ? 'usage-fill-normal' : pct >= 100 ? 'usage-fill-exceeded' : pct >= 80 ? 'usage-fill-warning' : 'usage-fill-normal';
+          const badge = !isUnlimited && pct >= 100
+            ? '<span class="warning-badge exceeded">⚠ Limit Reached</span>'
+            : !isUnlimited && pct >= 80
+            ? '<span class="warning-badge warn">⚡ 80% Used</span>'
+            : '';
+
+          return '<div class="usage-item">' +
+            '<div class="usage-label-row">' +
+            '<span class="text-sm">' + label + ' ' + badge + '</span>' +
+            '<span class="text-sm text-muted">' + current + ' / ' + (isUnlimited ? '∞' : max) + ' ' + unit + '</span>' +
+            '</div>' +
+            '<div class="usage-bar-wrap"><div class="usage-bar-fill ' + fillClass + '" style="width:' + (isUnlimited ? 30 : pct) + '%"></div></div>' +
+            (pct >= 100 && !isUnlimited ? '<div class="text-xs" style="color:var(--error);margin-top:4px">Upgrade your plan to continue using this feature</div>' : '') +
+            '</div>';
+        }
+
+        container.innerHTML =
+          usageBar('🎬 Streams This Month', history.length, limits.streams, 'streams') +
+          usageBar('♥ Favorites', favs.length, limits.favorites, 'saved') +
+          usageBar('📋 Watch History', history.length, limits.history, 'entries') +
+          (plan === 'free' ? '<div class="alert alert-info" style="margin-top:0.5rem">💡 Upgrade to Basic or Premium for higher limits and HD streaming.</div>' : '');
+
+      } catch (e) {
+        container.innerHTML = '<p class="text-muted text-sm">Unable to load usage metrics.</p>';
+      }
+    }
+
+    // ── Load plans ─────────────────────────────────────────────────────────
+    async function loadPlans() {
+      const grid = document.getElementById('plans-grid');
+      try {
+        const plans = await api.getPlans();
+        const order = ['free', 'basic', 'premium'];
+        grid.innerHTML = order.map(function(planKey) {
+          const plan = plans[planKey];
+          const isCurrent = planKey === currentPlan;
+          const isFeatured = planKey === 'premium';
+          const price = plan.price === 0 ? '₹0' : '₹' + Math.round(plan.price * 83).toLocaleString();
+
+          return '<div class="plan-card ' + (isFeatured ? 'featured' : '') + ' ' + (isCurrent ? 'current' : '') + '">' +
+            (isFeatured ? '<div class="plan-badge-top">Most Popular</div>' : '') +
+            (isCurrent ? '<div class="current-badge-top">✓ Current</div>' : '') +
+            '<div class="plan-icon">' + planIcons[planKey] + '</div>' +
+            '<div class="plan-name">' + plan.name + '</div>' +
+            '<div class="plan-price"><span class="plan-price-amount">' + price + '</span>' +
+            (plan.price > 0 ? '<span class="plan-price-period">/month</span>' : '<span class="plan-price-period">forever</span>') + '</div>' +
+            '<div class="plan-tagline">' + planTaglines[planKey] + '</div>' +
+            '<ul class="plan-features">' + plan.features.map(function(f) { return '<li>' + f + '</li>'; }).join('') + '</ul>' +
+            (planKey !== 'free' ? '<div class="form-group"><label class="form-label">Duration</label><select class="form-control" id="duration-' + planKey + '"><option value="30">1 Month</option><option value="90">3 Months (save 10%)</option><option value="365">1 Year (save 20%)</option></select></div>' : '') +
+            '<button class="btn ' + (isCurrent ? 'btn-ghost' : (isFeatured ? 'btn-primary' : 'btn-secondary')) + ' btn-full" ' +
+            (isCurrent ? 'disabled' : 'onclick="handleSubscribe(\'' + planKey + '\')"') + '>' +
+            (isCurrent ? '✓ Current Plan' : planKey === 'free' ? 'Switch to Free' : 'Subscribe to ' + plan.name) +
+            '</button></div>';
+        }).join('');
+      } catch (err) {
+        showNetworkError();
+        grid.innerHTML = '<div class="alert alert-error" style="grid-column:1/-1">Failed to load plans. <button class="btn btn-ghost btn-sm" onclick="loadPlans()">Retry</button></div>';
+      }
+    }
+
+    // ── Proration preview ──────────────────────────────────────────────────
+    function calculateProration(fromPlan, toPlan, daysRemaining) {
+      const fromPrice = PLAN_PRICES[fromPlan] || 0;
+      const toPrice = PLAN_PRICES[toPlan] || 0;
+      const dailyCredit = (fromPrice / 30) * daysRemaining;
+      const newCharge = toPrice;
+      const netCharge = Math.max(0, newCharge - dailyCredit);
+      return { dailyCredit: dailyCredit.toFixed(2), newCharge, netCharge: netCharge.toFixed(2), daysRemaining };
+    }
+
+    function handleSubscribe(planKey) {
+      const durationEl = document.getElementById('duration-' + planKey);
+      const days = durationEl ? parseInt(durationEl.value) : 30;
+      pendingPlan = planKey;
+      pendingDays = days;
+
+      // Show proration if upgrading from paid plan
+      if (currentSub && currentPlan !== 'free' && PLAN_RANK[planKey] !== PLAN_RANK[currentPlan]) {
+        const daysRemaining = currentSub.expires_at
+          ? Math.max(0, Math.floor((new Date(currentSub.expires_at) - new Date()) / (1000 * 60 * 60 * 24)))
+          : 0;
+
+        const proration = calculateProration(currentPlan, planKey, daysRemaining);
+        const isUpgrade = PLAN_RANK[planKey] > PLAN_RANK[currentPlan];
+
+        document.getElementById('proration-title').textContent = (isUpgrade ? '⬆ Upgrade' : '⬇ Downgrade') + ' Plan';
+        document.getElementById('proration-details').innerHTML =
+          '<p>You are changing from <strong>' + currentPlan + '</strong> to <strong>' + planKey + '</strong>.</p>' +
+          (daysRemaining > 0 ? '<p style="margin-top:0.5rem">You have <strong>' + daysRemaining + ' days</strong> remaining on your current plan.</p>' : '');
+
+        document.getElementById('proration-preview').innerHTML =
+          '<div class="proration-row"><span>New plan cost</span><span>₹' + proration.newCharge + '</span></div>' +
+          (proration.dailyCredit > 0 ? '<div class="proration-row"><span>Credit for unused days</span><span style="color:var(--success)">−₹' + proration.dailyCredit + '</span></div>' : '') +
+          '<div class="proration-row proration-total"><span>Estimated charge today</span><span>₹' + proration.netCharge + '</span></div>';
+
+        const confirmBtn = document.getElementById('confirm-proration-btn');
+        confirmBtn.textContent = isUpgrade ? 'Confirm Upgrade' : 'Confirm Downgrade';
+        confirmBtn.onclick = function() { closeProrationModal(); executeSubscribe(planKey, days); };
+        document.getElementById('proration-modal').classList.add('open');
+      } else {
+        executeSubscribe(planKey, days);
+      }
+    }
+
+    function closeProrationModal() { document.getElementById('proration-modal').classList.remove('open'); }
+
+    async function executeSubscribe(plan, days) {
+      const alertArea = document.getElementById('alert-area');
+      alertArea.innerHTML = '';
+      retryPlanData = { plan, days };
+
+      try {
+        await api.subscribe(plan, days);
+        alertArea.innerHTML = '<div class="alert alert-success">✓ Successfully subscribed to the ' + plan + ' plan!</div>';
+        showToast('Subscribed to ' + plan + ' plan! 🎉', 'success');
+        currentPlan = plan;
+        document.getElementById('expired-banner').classList.remove('visible');
+        document.getElementById('payment-fail').classList.remove('visible');
+        await loadSubscription();
+        await loadPlans();
+      } catch (err) {
+        // Show payment failure state
+        if (err.status === 402 || err.message.includes('payment') || err.message.includes('402')) {
+          document.getElementById('payment-fail').classList.add('visible');
+          document.getElementById('payment-fail-msg').textContent = err.message;
+        } else if (err.status === 0 || err.message.includes('fetch') || err.message.includes('network')) {
+          showNetworkError();
+        } else {
+          alertArea.innerHTML = '<div class="alert alert-error">✕ ' + err.message + '</div>';
+        }
+      }
+    }
+
+    // ── Cancel ─────────────────────────────────────────────────────────────
+    function openCancelModal() { document.getElementById('cancel-modal').classList.add('open'); }
+    function closeCancelModal() { document.getElementById('cancel-modal').classList.remove('open'); }
+
+    async function confirmCancel() {
+      const btn = document.getElementById('confirm-cancel-btn');
+      btn.disabled = true; btn.textContent = 'Processing…';
+      try {
+        await api.cancelSubscription();
+        closeCancelModal();
+        showToast('Subscription downgraded to free plan', 'info');
+        currentPlan = 'free';
+        document.getElementById('cancel-btn').classList.add('hidden');
+        await loadSubscription();
+        await loadPlans();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Yes, Downgrade';
+      }
+    }
+
+    async function init() {
+      try {
+        await loadSubscription();
+        await loadPlans();
+      } catch (err) {
+        showNetworkError();
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

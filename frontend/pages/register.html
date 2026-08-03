@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account — ArcticStream</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    body { display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 2rem; }
+    .register-box {
+      width: 100%; max-width: 520px;
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 2.5rem;
+      box-shadow: var(--shadow-glow);
+    }
+    .register-header { text-align: center; margin-bottom: 2rem; }
+    .register-logo { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; margin-bottom: 1.25rem; display: flex; align-items: center; justify-content: center; gap: 10px; }
+    .register-logo .brand-icon { width: 40px; height: 40px; font-size: 20px; }
+    .register-title { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; margin-bottom: 0.375rem; }
+    .register-sub { color: var(--text-secondary); font-size: 0.875rem; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 480px) { .form-row { grid-template-columns: 1fr; } }
+    .password-strength { height: 4px; border-radius: 2px; margin-top: 0.5rem; background: var(--arctic-700); overflow: hidden; }
+    .password-strength-fill { height: 100%; border-radius: 2px; transition: width 0.3s, background 0.3s; }
+    .strength-text { font-size: 0.75rem; margin-top: 0.3rem; }
+    .auth-footer { text-align: center; margin-top: 1.5rem; font-size: 0.875rem; color: var(--text-secondary); }
+    .auth-footer a { color: var(--teal-400); text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="register-box">
+    <div class="register-header">
+      <div class="register-logo">
+        <div class="brand-icon">▶</div>
+        Arctic<span class="text-teal">Stream</span>
+      </div>
+      <h1 class="register-title">Create your account</h1>
+      <p class="register-sub">Start streaming today — free forever, no credit card needed</p>
+    </div>
+
+    <div id="alert-area"></div>
+
+    <form id="register-form">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" id="full_name" class="form-control" placeholder="Jane Doe">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Username <span style="color:var(--error)">*</span></label>
+          <input type="text" id="username" class="form-control" placeholder="janedoe" required>
+          <div class="form-error hidden" id="username-err"></div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Email Address <span style="color:var(--error)">*</span></label>
+        <input type="email" id="email" class="form-control" placeholder="jane@example.com" required>
+        <div class="form-error hidden" id="email-err"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Password <span style="color:var(--error)">*</span></label>
+        <input type="password" id="password" class="form-control" placeholder="Min 8 chars, 1 uppercase, 1 digit" required oninput="checkStrength(this.value)">
+        <div class="password-strength"><div class="password-strength-fill" id="strength-fill" style="width:0%"></div></div>
+        <div class="strength-text text-muted" id="strength-text"></div>
+        <div class="form-error hidden" id="pass-err"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Confirm Password <span style="color:var(--error)">*</span></label>
+        <input type="password" id="confirm_password" class="form-control" placeholder="Repeat your password" required>
+        <div class="form-error hidden" id="confirm-err"></div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full btn-lg" id="submit-btn">
+        Create Account
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Already have an account? <a href="login.html">Sign in</a>
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+  <script src="../js/api.js"></script>
+  <script>
+    if (Auth.isLoggedIn()) window.location.href = 'dashboard.html';
+
+    function checkStrength(val) {
+      let score = 0;
+      if (val.length >= 8) score++;
+      if (/[A-Z]/.test(val)) score++;
+      if (/[0-9]/.test(val)) score++;
+      if (/[^A-Za-z0-9]/.test(val)) score++;
+
+      const fill = document.getElementById('strength-fill');
+      const text = document.getElementById('strength-text');
+      const configs = [
+        { w: '0%', c: '', t: '' },
+        { w: '25%', c: 'var(--error)', t: 'Weak' },
+        { w: '50%', c: 'var(--warning)', t: 'Fair' },
+        { w: '75%', c: 'var(--ice-400)', t: 'Good' },
+        { w: '100%', c: 'var(--success)', t: 'Strong' },
+      ];
+      fill.style.width = configs[score].w;
+      fill.style.background = configs[score].c;
+      text.textContent = configs[score].t;
+      text.style.color = configs[score].c;
+    }
+
+    function showErr(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+    function clearErrors() {
+      ['username-err','email-err','pass-err','confirm-err'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearErrors();
+      const btn = document.getElementById('submit-btn');
+      const alertArea = document.getElementById('alert-area');
+      alertArea.innerHTML = '';
+
+      const username = document.getElementById('username').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const full_name = document.getElementById('full_name').value.trim();
+      const password = document.getElementById('password').value;
+      const confirm = document.getElementById('confirm_password').value;
+
+      let hasErr = false;
+      if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
+        showErr('username-err', 'Username: 3-30 letters, numbers or underscores');
+        hasErr = true;
+      }
+      if (password !== confirm) {
+        showErr('confirm-err', 'Passwords do not match');
+        hasErr = true;
+      }
+      if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+        showErr('pass-err', 'Password needs 8+ chars, 1 uppercase, 1 digit');
+        hasErr = true;
+      }
+      if (hasErr) return;
+
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner" style="width:18px;height:18px;border-width:2px"></div> Creating account…';
+
+      try {
+        await api.register({ email, username, full_name: full_name || undefined, password });
+        await api.login({ email, password });
+        showToast('Account created! Welcome to ArcticStream 🎉', 'success');
+        setTimeout(() => window.location.href = 'dashboard.html', 600);
+      } catch (err) {
+        alertArea.innerHTML = `<div class="alert alert-error">✕ ${err.message}</div>`;
+        btn.disabled = false;
+        btn.innerHTML = 'Create Account';
+      }
+    });
+  </script>
+</body>
+</html>

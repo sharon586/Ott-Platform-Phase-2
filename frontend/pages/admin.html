@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel — ArcticStream</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .admin-tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .admin-tab {
+      padding: 8px 18px; border-radius: var(--radius-sm);
+      font-size: 0.875rem; font-weight: 600; cursor: pointer;
+      border: 1px solid var(--border); background: var(--surface-1);
+      color: var(--text-secondary); transition: all 0.2s;
+    }
+    .admin-tab:hover { border-color: var(--teal-400); color: var(--teal-400); }
+    .admin-tab.active { background: var(--teal-glow); border-color: var(--teal-400); color: var(--teal-400); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .upload-area {
+      border: 2px dashed var(--border); border-radius: var(--radius-lg);
+      padding: 2rem; text-align: center; cursor: pointer; transition: all 0.2s; position: relative;
+    }
+    .upload-area:hover { border-color: var(--teal-400); background: var(--teal-glow); }
+    .upload-area input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .upload-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 640px) { .upload-form-grid { grid-template-columns: 1fr; } }
+    .selected-file {
+      display: flex; align-items: center; gap: 0.75rem;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 0.75rem; font-size: 0.875rem; margin-top: 0.75rem;
+    }
+    .selected-file-name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .progress-upload { height: 6px; background: var(--arctic-700); border-radius: 3px; overflow: hidden; margin-top: 0.75rem; display: none; }
+    .progress-upload-fill { height: 100%; background: linear-gradient(90deg, var(--teal-600), var(--teal-400)); border-radius: 3px; animation: progressPulse 1.5s ease-in-out infinite; }
+    @keyframes progressPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.7; } }
+    .admin-stat { border-left: 3px solid var(--teal-400); }
+    .user-badge { padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
+    .badge-admin { background: rgba(245,158,11,.15); color: #f59e0b; }
+    .badge-user { background: var(--teal-glow); color: var(--teal-400); }
+    .badge-inactive { background: rgba(239,68,68,.15); color: var(--error); }
+    .badge-paused { background: rgba(245,158,11,.15); color: #f59e0b; }
+    .action-menu { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .audit-row { padding: 0.75rem 0; border-bottom: 1px solid var(--border); display: flex; gap: 1rem; align-items: flex-start; }
+    .audit-icon { width: 32px; height: 32px; border-radius: 50%; background: var(--teal-glow); display: grid; place-items: center; font-size: 0.875rem; flex-shrink: 0; color: var(--teal-400); }
+    .audit-info { flex: 1; min-width: 0; }
+    .audit-action { font-weight: 600; font-size: 0.875rem; }
+    .audit-meta { font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px; }
+    .report-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem; }
+    .report-download-btns { display: flex; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap; }
+    .progress-bar-wrap { background: var(--arctic-700); border-radius: 4px; height: 8px; overflow: hidden; margin-top: 4px; }
+    .progress-bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s; }
+    .fill-premium { background: linear-gradient(90deg, #f59e0b, #d97706); }
+    .fill-basic { background: linear-gradient(90deg, var(--ice-400), var(--teal-400)); }
+    .fill-free { background: linear-gradient(90deg, var(--success), #059669); }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(2,11,20,0.85); backdrop-filter: blur(4px); z-index: 200; display: none; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--arctic-850); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 2rem; max-width: 480px; width: 100%; box-shadow: 0 20px 60px rgba(2,11,20,0.8); position: relative; animation: slideUp 0.2s ease; }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .modal-close { position: absolute; top: 1rem; right: 1rem; background: var(--surface-3); border: none; color: var(--text-secondary); width: 32px; height: 32px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; font-size: 1rem; }
+    .modal-close:hover { color: var(--text-primary); }
+    .modal-title { font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem; }
+    .sub-detail-row { display: flex; justify-content: space-between; padding: 0.5rem 0; border-bottom: 1px solid var(--border); font-size: 0.875rem; }
+  </style>
+</head>
+<body>
+  <div id="navbar"></div>
+  <div class="main-content">
+    <div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem">
+      <div>
+        <h1 class="page-title">⚙ Admin Panel</h1>
+        <p class="page-subtitle">Manage content, users, subscriptions, and reports</p>
+      </div>
+      <span class="tag tag-gold">Admin Access</span>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid" id="stats-grid" style="margin-bottom:2rem">
+      <div class="loading-overlay" style="grid-column:1/-1"><div class="spinner"></div></div>
+    </div>
+
+    <!-- Revenue highlight -->
+    <div id="revenue-bar" style="margin-bottom:1.5rem;display:none">
+      <div class="card" style="background:linear-gradient(135deg,var(--arctic-850),var(--arctic-700));border-color:var(--border-hover)">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem">
+          <div>
+            <div style="font-size:0.8rem;color:var(--teal-400);font-weight:600;text-transform:uppercase;letter-spacing:0.05em">Monthly Revenue</div>
+            <div id="revenue-amount" style="font-family:var(--font-display);font-size:2rem;font-weight:800;color:var(--text-primary)">₹0</div>
+            <div id="revenue-sub" style="font-size:0.8rem;color:var(--text-secondary)"></div>
+          </div>
+          <div style="display:flex;gap:0.75rem">
+            <a href="#" onclick="downloadReport('csv')" class="btn btn-secondary btn-sm">📥 CSV Report</a>
+            <a href="#" onclick="downloadReport('pdf')" class="btn btn-primary btn-sm">📄 PDF Report</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="admin-tabs">
+      <button class="admin-tab active" id="btn-upload" onclick="switchAdminTab('upload')">📤 Upload Content</button>
+      <button class="admin-tab" id="btn-content" onclick="switchAdminTab('content')">📋 Manage Content</button>
+      <button class="admin-tab" id="btn-users" onclick="switchAdminTab('users')">👥 Users</button>
+      <button class="admin-tab" id="btn-reports" onclick="switchAdminTab('reports')">📊 Reports</button>
+      <button class="admin-tab" id="btn-audit" onclick="switchAdminTab('audit')">🔍 Audit Log</button>
+    </div>
+
+    <!-- Upload Tab -->
+    <div class="tab-panel active" id="tab-upload">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Upload New Content</span></div>
+        <div id="upload-alert"></div>
+        <form id="upload-form">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.25rem">
+            <div>
+              <label class="form-label">Media File <span style="color:var(--error)">*</span></label>
+              <div class="upload-area">
+                <input type="file" id="media-file" accept="video/*,audio/*" onchange="handleFileSelect(this,'media')">
+                <div style="font-size:2.5rem;margin-bottom:0.75rem">📁</div>
+                <div style="font-weight:600;margin-bottom:0.25rem">Drop media file here</div>
+                <div style="font-size:0.8rem;color:var(--text-muted)">MP4, WebM, MKV · MP3, WAV, FLAC, OGG</div>
+              </div>
+              <div class="selected-file hidden" id="media-selected">
+                <span style="font-size:1.5rem">📄</span>
+                <span class="selected-file-name" id="media-name"></span>
+                <span style="color:var(--text-muted);font-size:0.8rem;flex-shrink:0" id="media-size"></span>
+              </div>
+            </div>
+            <div>
+              <label class="form-label">Thumbnail (optional)</label>
+              <div class="upload-area">
+                <input type="file" id="thumb-file" accept="image/*" onchange="handleFileSelect(this,'thumb')">
+                <div style="font-size:2.5rem;margin-bottom:0.75rem">🖼</div>
+                <div style="font-weight:600;margin-bottom:0.25rem">Drop thumbnail here</div>
+                <div style="font-size:0.8rem;color:var(--text-muted)">JPG, PNG, WebP</div>
+              </div>
+              <div class="selected-file hidden" id="thumb-selected">
+                <span style="font-size:1.5rem">🖼</span>
+                <span class="selected-file-name" id="thumb-name"></span>
+                <span style="color:var(--text-muted);font-size:0.8rem;flex-shrink:0" id="thumb-size"></span>
+              </div>
+            </div>
+          </div>
+          <div class="upload-form-grid">
+            <div class="form-group">
+              <label class="form-label">Title <span style="color:var(--error)">*</span></label>
+              <input type="text" name="title" class="form-control" placeholder="Enter title" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Content Type <span style="color:var(--error)">*</span></label>
+              <select name="content_type" class="form-control" required onchange="toggleContentFields(this.value)">
+                <option value="">— Select Type —</option>
+                <option value="movie">Movie</option>
+                <option value="series">Series</option>
+                <option value="music">Music</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Genre</label>
+              <input type="text" name="genre" class="form-control" placeholder="Action, Drama, Pop…">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Required Plan</label>
+              <select name="required_plan" class="form-control">
+                <option value="free">Free — Available to all</option>
+                <option value="basic">Basic — Basic+ subscribers</option>
+                <option value="premium">Premium — Premium only</option>
+              </select>
+            </div>
+            <div class="form-group" id="field-artist">
+              <label class="form-label">Artist / Band</label>
+              <input type="text" name="artist" class="form-control" placeholder="Artist name">
+            </div>
+            <div class="form-group" id="field-director">
+              <label class="form-label">Director</label>
+              <input type="text" name="director" class="form-control" placeholder="Director name">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Release Year</label>
+              <input type="number" name="release_year" class="form-control" placeholder="e.g. 2024" min="1900" max="2099">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Duration (seconds)</label>
+              <input type="number" name="duration_seconds" class="form-control" placeholder="e.g. 7200 = 2h">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea name="description" class="form-control" rows="3" placeholder="Brief description…" style="resize:vertical"></textarea>
+          </div>
+          <div class="progress-upload" id="upload-progress"><div class="progress-upload-fill" style="width:100%"></div></div>
+          <div style="display:flex;gap:0.75rem;margin-top:0.5rem">
+            <button type="submit" class="btn btn-primary" id="upload-btn">📤 Upload Content</button>
+            <button type="reset" class="btn btn-ghost" onclick="resetUpload()">Reset</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Content Tab -->
+    <div class="tab-panel" id="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">All Content</span>
+          <input type="search" id="content-search" class="form-control" placeholder="Search…" style="width:200px" oninput="filterContentTable()">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Title</th><th>Type</th><th>Plan</th><th>Status</th><th>Views</th><th>Added</th><th>Actions</th></tr></thead>
+            <tbody id="content-tbody"><tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted)">Click "Manage Content" to load</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Users Tab -->
+    <div class="tab-panel" id="tab-users">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">All Users</span>
+          <input type="search" id="user-search" class="form-control" placeholder="Search users…" style="width:200px" oninput="filterUserTable()">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Plan</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead>
+            <tbody id="users-tbody"><tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted)">Click "Users" to load</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reports Tab -->
+    <div class="tab-panel" id="tab-reports">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;margin-bottom:1.5rem">
+        <div class="report-card">
+          <div style="font-family:var(--font-display);font-weight:700;margin-bottom:0.5rem">📊 Monthly Revenue Report</div>
+          <p class="text-muted text-sm">Revenue breakdown by plan with subscription stats.</p>
+          <div class="report-download-btns">
+            <button class="btn btn-primary btn-sm" onclick="downloadReport('csv')">📥 Download CSV</button>
+            <button class="btn btn-secondary btn-sm" onclick="downloadReport('pdf')">📄 Download PDF</button>
+          </div>
+        </div>
+        <div class="report-card">
+          <div style="font-family:var(--font-display);font-weight:700;margin-bottom:0.5rem">📋 Audit Log Export</div>
+          <p class="text-muted text-sm">Full admin action history with timestamps.</p>
+          <div class="report-download-btns">
+            <button class="btn btn-secondary btn-sm" onclick="downloadAuditCSV()">📥 Download CSV</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live report data -->
+      <div class="card" id="report-data-card">
+        <div class="card-header"><span class="card-title">Live Platform Report</span><button class="btn btn-ghost btn-sm" onclick="loadReportData()">↺ Refresh</button></div>
+        <div id="report-content"><div class="loading-overlay"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+    <!-- Audit Log Tab -->
+    <div class="tab-panel" id="tab-audit">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">🔍 Admin Audit Log</span>
+          <div style="display:flex;gap:0.5rem">
+            <select id="audit-filter" class="form-control" style="width:200px" onchange="loadAuditLogs()">
+              <option value="">All Actions</option>
+              <option value="subscription_upgrade">Subscription Upgrade</option>
+              <option value="subscription_downgrade">Subscription Downgrade</option>
+              <option value="subscription_pause">Subscription Pause</option>
+              <option value="subscription_resume">Subscription Resume</option>
+              <option value="credit_applied">Credit Applied</option>
+              <option value="discount_applied">Discount Applied</option>
+              <option value="user_activated">User Activated</option>
+              <option value="user_deactivated">User Deactivated</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" onclick="loadAuditLogs()">↺ Refresh</button>
+          </div>
+        </div>
+        <div id="audit-list"><div class="loading-overlay"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Management Modal -->
+  <div class="modal-overlay" id="user-modal">
+    <div class="modal">
+      <button class="modal-close" onclick="closeUserModal()">✕</button>
+      <div class="modal-title" id="modal-user-title">Manage User</div>
+      <div id="modal-user-content"></div>
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+  <script src="../js/api.js"></script>
+  <script>
+    requireAuth();
+    requireAdmin();
+    document.getElementById('navbar').innerHTML = buildNavbar('admin');
+
+    let allContentData = [], allUsersData = [], selectedUserId = null;
+
+    // ── Tab switching ──────────────────────────────────────────────────────
+    function switchAdminTab(tab) {
+      document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
+      document.querySelectorAll('.admin-tab').forEach(function(b) { b.classList.remove('active'); });
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.getElementById('btn-' + tab).classList.add('active');
+      if (tab === 'content') loadContentTable();
+      if (tab === 'users') loadUsersTable();
+      if (tab === 'reports') loadReportData();
+      if (tab === 'audit') loadAuditLogs();
+    }
+
+    // ── Stats ──────────────────────────────────────────────────────────────
+    async function loadStats() {
+      try {
+        const s = await api.adminStats();
+        document.getElementById('stats-grid').innerHTML =
+          '<div class="stat-card admin-stat"><div class="stat-value">' + s.total_users + '</div><div class="stat-label">Total Users</div></div>' +
+          '<div class="stat-card admin-stat"><div class="stat-value">' + s.premium_users + '</div><div class="stat-label">Premium</div></div>' +
+          '<div class="stat-card admin-stat"><div class="stat-value">' + s.basic_users + '</div><div class="stat-label">Basic</div></div>' +
+          '<div class="stat-card admin-stat"><div class="stat-value">' + s.total_content + '</div><div class="stat-label">Content</div></div>' +
+          '<div class="stat-card admin-stat"><div class="stat-value">' + s.total_views + '</div><div class="stat-label">Views</div></div>' +
+          '<div class="stat-card admin-stat"><div class="stat-value">₹' + (s.monthly_revenue_inr || 0).toLocaleString() + '</div><div class="stat-label">Monthly Revenue</div></div>';
+
+        // Revenue bar
+        const revBar = document.getElementById('revenue-bar');
+        revBar.style.display = 'block';
+        document.getElementById('revenue-amount').textContent = '₹' + (s.monthly_revenue_inr || 0).toLocaleString();
+        document.getElementById('revenue-sub').textContent = s.premium_users + ' Premium + ' + s.basic_users + ' Basic subscribers';
+      } catch(err) {
+        document.getElementById('stats-grid').innerHTML = '<div class="alert alert-error">' + err.message + '</div>';
+      }
+    }
+
+    // ── File handling ──────────────────────────────────────────────────────
+    function handleFileSelect(input, type) {
+      const file = input.files[0];
+      if (!file) return;
+      const size = file.size > 1024*1024 ? (file.size/1024/1024).toFixed(1)+' MB' : (file.size/1024).toFixed(0)+' KB';
+      document.getElementById(type+'-name').textContent = file.name;
+      document.getElementById(type+'-size').textContent = size;
+      document.getElementById(type+'-selected').classList.remove('hidden');
+    }
+
+    function resetUpload() {
+      ['media','thumb'].forEach(function(t) { document.getElementById(t+'-selected').classList.add('hidden'); });
+      document.getElementById('upload-alert').innerHTML = '';
+    }
+
+    function toggleContentFields(type) {
+      document.getElementById('field-artist').style.display = type === 'music' ? '' : 'none';
+      document.getElementById('field-director').style.display = type !== 'music' ? '' : 'none';
+    }
+    toggleContentFields('');
+
+    // ── Upload ─────────────────────────────────────────────────────────────
+    document.getElementById('upload-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const alertEl = document.getElementById('upload-alert');
+      const btn = document.getElementById('upload-btn');
+      const progressBar = document.getElementById('upload-progress');
+      alertEl.innerHTML = '';
+      const mediaFile = document.getElementById('media-file').files[0];
+      if (!mediaFile) { alertEl.innerHTML = '<div class="alert alert-error">Please select a media file</div>'; return; }
+      const form = e.target;
+      const fd = new FormData();
+      fd.append('media_file', mediaFile);
+      const thumbFile = document.getElementById('thumb-file').files[0];
+      if (thumbFile) fd.append('thumbnail', thumbFile);
+      ['title','content_type','genre','required_plan','artist','director','description'].forEach(function(f) { fd.append(f, form[f] ? form[f].value : ''); });
+      if (form.release_year && form.release_year.value) fd.append('release_year', form.release_year.value);
+      if (form.duration_seconds && form.duration_seconds.value) fd.append('duration_seconds', form.duration_seconds.value);
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner" style="width:16px;height:16px;border-width:2px"></div> Uploading…';
+      progressBar.style.display = 'block';
+      try {
+        const result = await api.uploadContent(fd);
+        alertEl.innerHTML = '<div class="alert alert-success">✓ "' + result.title + '" uploaded successfully!</div>';
+        showToast('Content uploaded!', 'success');
+        form.reset(); resetUpload(); loadStats();
+      } catch(err) {
+        alertEl.innerHTML = '<div class="alert alert-error">✕ ' + err.message + '</div>';
+      } finally {
+        btn.disabled = false; btn.innerHTML = '📤 Upload Content'; progressBar.style.display = 'none';
+      }
+    });
+
+    // ── Content Table ──────────────────────────────────────────────────────
+    async function loadContentTable() {
+      const tbody = document.getElementById('content-tbody');
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:2rem"><div class="spinner" style="margin:0 auto"></div></td></tr>';
+      try {
+        allContentData = await api.adminContent();
+        renderContentTable(allContentData);
+      } catch(err) { tbody.innerHTML = '<tr><td colspan="7"><div class="alert alert-error">' + err.message + '</div></td></tr>'; }
+    }
+
+    function renderContentTable(data) {
+      const tbody = document.getElementById('content-tbody');
+      if (!data.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted)">No content found.</td></tr>'; return; }
+      tbody.innerHTML = data.map(function(c) {
+        return '<tr>' +
+          '<td><strong>' + c.title + '</strong></td>' +
+          '<td><span class="tag tag-teal">' + typeIcon(c.content_type) + ' ' + c.content_type + '</span></td>' +
+          '<td>' + planBadge(c.required_plan) + '</td>' +
+          '<td><span class="tag ' + (c.status === 'active' ? 'tag-green' : 'tag-red') + '">' + c.status + '</span></td>' +
+          '<td>' + c.view_count + '</td>' +
+          '<td>' + formatDate(c.created_at) + '</td>' +
+          '<td><button class="btn btn-ghost btn-sm" onclick="toggleContentStatus(' + c.id + ',\'' + c.status + '\',this)">' + (c.status === 'active' ? 'Disable' : 'Enable') + '</button></td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    function filterContentTable() {
+      const q = document.getElementById('content-search').value.toLowerCase();
+      renderContentTable(allContentData.filter(function(c) { return c.title.toLowerCase().includes(q) || (c.genre||'').toLowerCase().includes(q); }));
+    }
+
+    async function toggleContentStatus(id, currentStatus, btn) {
+      btn.disabled = true;
+      try {
+        const newStatus = currentStatus === 'active' ? 'disabled' : 'active';
+        await api.updateContent(id, { status: newStatus });
+        showToast('Content ' + newStatus, 'info');
+        await loadContentTable();
+      } catch(err) { showToast(err.message, 'error'); btn.disabled = false; }
+    }
+
+    // ── Users Table ────────────────────────────────────────────────────────
+    async function loadUsersTable() {
+      const tbody = document.getElementById('users-tbody');
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:2rem"><div class="spinner" style="margin:0 auto"></div></td></tr>';
+      try {
+        allUsersData = await api.adminUsers();
+        renderUsersTable(allUsersData);
+      } catch(err) { tbody.innerHTML = '<tr><td colspan="7"><div class="alert alert-error">' + err.message + '</div></td></tr>'; }
+    }
+
+    function renderUsersTable(data) {
+      const tbody = document.getElementById('users-tbody');
+      if (!data.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted)">No users</td></tr>'; return; }
+      tbody.innerHTML = data.map(function(u) {
+        const planLabel = u.subscription ? u.subscription.plan || 'free' : 'free';
+        const isPaused = u.subscription && u.subscription.is_paused;
+        const statusLabel = !u.is_active ? '<span class="user-badge badge-inactive">Inactive</span>' : isPaused ? '<span class="user-badge badge-paused">Paused</span>' : '<span class="user-badge badge-user">Active</span>';
+        return '<tr>' +
+          '<td><strong>' + u.username + '</strong></td>' +
+          '<td>' + u.email + '</td>' +
+          '<td><span class="user-badge ' + (u.role === 'admin' ? 'badge-admin' : 'badge-user') + '">' + u.role + '</span></td>' +
+          '<td>' + planBadge(planLabel) + '</td>' +
+          '<td>' + statusLabel + '</td>' +
+          '<td>' + formatDate(u.created_at) + '</td>' +
+          '<td><div class="action-menu">' +
+          '<button class="btn btn-ghost btn-sm" onclick="openUserModal(' + u.id + ',\'' + u.username + '\')">Manage</button>' +
+          '<button class="btn btn-' + (u.is_active ? 'danger' : 'secondary') + ' btn-sm" onclick="toggleUser(' + u.id + ',this)">' + (u.is_active ? 'Deactivate' : 'Activate') + '</button>' +
+          '</div></td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    function filterUserTable() {
+      const q = document.getElementById('user-search').value.toLowerCase();
+      renderUsersTable(allUsersData.filter(function(u) { return u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q); }));
+    }
+
+    async function toggleUser(id, btn) {
+      btn.disabled = true;
+      try {
+        await api.toggleUser(id);
+        showToast('User status updated', 'info');
+        await loadUsersTable();
+      } catch(err) { showToast(err.message, 'error'); btn.disabled = false; }
+    }
+
+    // ── User Management Modal ──────────────────────────────────────────────
+    async function openUserModal(userId, username) {
+      selectedUserId = userId;
+      document.getElementById('modal-user-title').textContent = 'Manage: ' + username;
+      document.getElementById('modal-user-content').innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+      document.getElementById('user-modal').classList.add('open');
+      try {
+        const sub = await apiFetch('/admin/users/' + userId + '/subscription');
+        const credits = await apiFetch('/admin/users/' + userId + '/credits');
+        const totalCredits = credits.reduce(function(a, c) { return a + parseFloat(c.amount); }, 0);
+
+        document.getElementById('modal-user-content').innerHTML =
+          '<div style="margin-bottom:1rem">' +
+          '<div class="sub-detail-row"><span class="text-muted">Current Plan</span><span class="font-bold">' + (sub.plan || 'free') + '</span></div>' +
+          '<div class="sub-detail-row"><span class="text-muted">Status</span><span>' + (sub.is_paused ? '⏸ Paused' : sub.is_active ? '✓ Active' : '✗ Inactive') + '</span></div>' +
+          '<div class="sub-detail-row"><span class="text-muted">Expires</span><span>' + (sub.expires_at ? formatDate(sub.expires_at) : 'Never') + '</span></div>' +
+          '<div class="sub-detail-row"><span class="text-muted">Discount</span><span>' + (sub.discount_percent || 0) + '%</span></div>' +
+          '<div class="sub-detail-row"><span class="text-muted">Total Credits</span><span style="color:var(--success)">₹' + totalCredits.toFixed(2) + '</span></div>' +
+          '</div>' +
+
+          '<div style="display:flex;flex-direction:column;gap:0.875rem">' +
+
+          '<div>' +
+          '<label class="form-label">Force Subscription</label>' +
+          '<div style="display:flex;gap:0.5rem">' +
+          '<select id="modal-plan" class="form-control" style="flex:1"><option value="free">Free</option><option value="basic">Basic</option><option value="premium">Premium</option></select>' +
+          '<input type="number" id="modal-days" class="form-control" style="width:90px" value="30" min="1" placeholder="Days">' +
+          '<button class="btn btn-primary btn-sm" onclick="forceSub()">Set</button>' +
+          '</div>' +
+          '<input type="text" id="modal-sub-reason" class="form-control" style="margin-top:0.5rem" placeholder="Reason (optional)">' +
+          '</div>' +
+
+          '<div style="display:flex;gap:0.5rem">' +
+          '<button class="btn btn-secondary btn-sm" style="flex:1" onclick="pauseSub()">⏸ Pause Subscription</button>' +
+          '<button class="btn btn-secondary btn-sm" style="flex:1" onclick="resumeSub()">▶ Resume Subscription</button>' +
+          '</div>' +
+
+          '<div>' +
+          '<label class="form-label">Apply Discount (%)</label>' +
+          '<div style="display:flex;gap:0.5rem">' +
+          '<input type="number" id="modal-discount" class="form-control" placeholder="0-100" min="0" max="100">' +
+          '<input type="text" id="modal-discount-reason" class="form-control" placeholder="Reason">' +
+          '<button class="btn btn-secondary btn-sm" onclick="applyDiscount()">Apply</button>' +
+          '</div>' +
+          '</div>' +
+
+          '<div>' +
+          '<label class="form-label">Apply Credit (₹)</label>' +
+          '<div style="display:flex;gap:0.5rem">' +
+          '<input type="number" id="modal-credit" class="form-control" placeholder="Amount in ₹" min="0">' +
+          '<input type="text" id="modal-credit-reason" class="form-control" placeholder="Reason">' +
+          '<button class="btn btn-success btn-sm" onclick="applyCredit()" style="background:var(--success);color:white;border:none;padding:8px 14px;border-radius:var(--radius-sm);cursor:pointer;font-weight:600;white-space:nowrap">Add ₹</button>' +
+          '</div>' +
+          '</div>' +
+
+          '</div>';
+
+        // Set current plan in select
+        document.getElementById('modal-plan').value = sub.plan || 'free';
+      } catch(err) {
+        document.getElementById('modal-user-content').innerHTML = '<div class="alert alert-error">' + err.message + '</div>';
+      }
+    }
+
+    function closeUserModal() {
+      document.getElementById('user-modal').classList.remove('open');
+      selectedUserId = null;
+    }
+
+    async function forceSub() {
+      const plan = document.getElementById('modal-plan').value;
+      const days = parseInt(document.getElementById('modal-days').value) || 30;
+      const reason = document.getElementById('modal-sub-reason').value;
+      try {
+        const res = await apiFetch('/admin/users/' + selectedUserId + '/subscription/force', {
+          method: 'POST', body: JSON.stringify({ plan, duration_days: days, reason })
+        });
+        showToast(res.message, 'success');
+        await openUserModal(selectedUserId, '');
+        await loadUsersTable();
+        await loadStats();
+      } catch(err) { showToast(err.message, 'error'); }
+    }
+
+    async function pauseSub() {
+      try {
+        const res = await apiFetch('/admin/users/' + selectedUserId + '/subscription/pause', { method: 'POST' });
+        showToast(res.message, 'info');
+        await openUserModal(selectedUserId, '');
+        await loadUsersTable();
+      } catch(err) { showToast(err.message, 'error'); }
+    }
+
+    async function resumeSub() {
+      try {
+        const res = await apiFetch('/admin/users/' + selectedUserId + '/subscription/resume', { method: 'POST' });
+        showToast(res.message, 'success');
+        await openUserModal(selectedUserId, '');
+        await loadUsersTable();
+      } catch(err) { showToast(err.message, 'error'); }
+    }
+
+    async function applyDiscount() {
+      const discount = parseFloat(document.getElementById('modal-discount').value);
+      const reason = document.getElementById('modal-discount-reason').value;
+      if (isNaN(discount) || discount < 0 || discount > 100) { showToast('Enter valid discount 0-100', 'error'); return; }
+      try {
+        const res = await apiFetch('/admin/users/' + selectedUserId + '/subscription/discount', {
+          method: 'POST', body: JSON.stringify({ discount_percent: discount, reason })
+        });
+        showToast(res.message, 'success');
+        await openUserModal(selectedUserId, '');
+      } catch(err) { showToast(err.message, 'error'); }
+    }
+
+    async function applyCredit() {
+      const amount = parseFloat(document.getElementById('modal-credit').value);
+      const reason = document.getElementById('modal-credit-reason').value;
+      if (isNaN(amount) || amount <= 0) { showToast('Enter valid credit amount', 'error'); return; }
+      try {
+        const res = await apiFetch('/admin/users/' + selectedUserId + '/credits', {
+          method: 'POST', body: JSON.stringify({ amount, reason })
+        });
+        showToast(res.message, 'success');
+        await openUserModal(selectedUserId, '');
+      } catch(err) { showToast(err.message, 'error'); }
+    }
+
+    // ── Reports ────────────────────────────────────────────────────────────
+    async function loadReportData() {
+      const content = document.getElementById('report-content');
+      content.innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+      try {
+        const data = await apiFetch('/reports/summary');
+        const total = data.premium_count + data.basic_count + data.free_count || 1;
+        content.innerHTML =
+          '<div class="stats-grid" style="margin-bottom:1.25rem">' +
+          '<div class="stat-card"><div class="stat-value" style="color:var(--success)">₹' + data.net_revenue.toLocaleString() + '</div><div class="stat-label">Net Revenue</div></div>' +
+          '<div class="stat-card"><div class="stat-value">₹' + data.total_revenue.toLocaleString() + '</div><div class="stat-label">Gross Revenue</div></div>' +
+          '<div class="stat-card"><div class="stat-value" style="color:var(--error)">₹' + data.credits_issued.toLocaleString() + '</div><div class="stat-label">Credits Issued</div></div>' +
+          '<div class="stat-card"><div class="stat-value">' + data.active_subscriptions + '</div><div class="stat-label">Active Subs</div></div>' +
+          '<div class="stat-card"><div class="stat-value" style="color:var(--warning)">' + data.paused_subscriptions + '</div><div class="stat-label">Paused</div></div>' +
+          '<div class="stat-card"><div class="stat-value" style="color:var(--error)">' + data.cancelled_subscriptions + '</div><div class="stat-label">Cancelled</div></div>' +
+          '</div>' +
+
+          '<div style="margin-bottom:1rem"><div style="font-family:var(--font-display);font-weight:600;margin-bottom:0.75rem">Plan Distribution</div>' +
+          '<div style="display:flex;flex-direction:column;gap:0.75rem">' +
+          planBar('💎 Premium', data.premium_count, total, 'fill-premium') +
+          planBar('⭐ Basic', data.basic_count, total, 'fill-basic') +
+          planBar('🌊 Free', data.free_count, total, 'fill-free') +
+          '</div></div>';
+      } catch(err) {
+        content.innerHTML = '<div class="alert alert-error">' + err.message + '</div>';
+      }
+    }
+
+    function planBar(label, count, total, cls) {
+      const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+      return '<div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:0.875rem;margin-bottom:4px">' +
+        '<span>' + label + '</span><span class="text-muted">' + count + ' users (' + pct + '%)</span></div>' +
+        '<div class="progress-bar-wrap"><div class="progress-bar-fill ' + cls + '" style="width:' + pct + '%"></div></div>' +
+        '</div>';
+    }
+
+    function downloadReport(type) {
+      const now = new Date();
+      const month = now.getMonth() + 1;
+      const year = now.getFullYear();
+      const token = Auth.getToken();
+      const url = 'http://localhost:8000/api/reports/monthly/' + type + '?month=' + month + '&year=' + year;
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'arcticstream_report_' + year + '_' + String(month).padStart(2,'0') + '.' + type;
+
+      // Fetch with auth header
+      fetch(url, { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function(r) { return r.blob(); })
+        .then(function(blob) {
+          const blobUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = link.download;
+          a.click();
+          URL.revokeObjectURL(blobUrl);
+          showToast('Report downloaded!', 'success');
+        }).catch(function(err) { showToast('Download failed: ' + err.message, 'error'); });
+    }
+
+    function downloadAuditCSV() {
+      const token = Auth.getToken();
+      fetch('http://localhost:8000/api/reports/audit-logs/csv', { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function(r) { return r.blob(); })
+        .then(function(blob) {
+          const blobUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = blobUrl; a.download = 'audit_logs.csv'; a.click();
+          URL.revokeObjectURL(blobUrl);
+          showToast('Audit log downloaded!', 'success');
+        }).catch(function(err) { showToast('Download failed', 'error'); });
+    }
+
+    // ── Audit Logs ─────────────────────────────────────────────────────────
+    async function loadAuditLogs() {
+      const list = document.getElementById('audit-list');
+      list.innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+      const filter = document.getElementById('audit-filter').value;
+      try {
+        const url = '/admin/audit-logs?limit=50' + (filter ? '&action=' + filter : '');
+        const logs = await apiFetch(url);
+        if (!logs.length) {
+          list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div><h3>No audit logs yet</h3><p>Admin actions will appear here</p></div>';
+          return;
+        }
+        const actionIcons = {
+          subscription_upgrade: '⬆', subscription_downgrade: '⬇',
+          subscription_pause: '⏸', subscription_resume: '▶',
+          credit_applied: '💰', discount_applied: '🏷',
+          user_activated: '✓', user_deactivated: '✕',
+          content_disabled: '🚫', content_enabled: '✓',
+          user_promoted: '⭐',
+        };
+        list.innerHTML = '<div style="padding:0 0.25rem">' + logs.map(function(log) {
+          const icon = actionIcons[log.action] || '📝';
+          const action = log.action.replace(/_/g, ' ').replace(/\b\w/g, function(l) { return l.toUpperCase(); });
+          return '<div class="audit-row">' +
+            '<div class="audit-icon">' + icon + '</div>' +
+            '<div class="audit-info">' +
+            '<div class="audit-action">' + action + '</div>' +
+            '<div class="audit-meta">By <strong>' + log.admin_email + '</strong>' +
+            (log.affected_user_email ? ' on <strong>' + log.affected_user_email + '</strong>' : '') +
+            ' · ' + formatDate(log.created_at) + '</div>' +
+            (log.details ? '<div class="text-xs text-muted" style="margin-top:3px">' + log.details + '</div>' : '') +
+            '</div></div>';
+        }).join('') + '</div>';
+      } catch(err) {
+        list.innerHTML = '<div class="alert alert-error">' + err.message + '</div>';
+      }
+    }
+
+    // helper to call apiFetch directly
+    function apiFetch(path, options) {
+      return fetch('http://localhost:8000/api' + path, Object.assign({
+        headers: Object.assign({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + Auth.getToken() }, (options && options.headers) || {})
+      }, options || {})).then(function(r) { return r.json().then(function(d) { if (!r.ok) throw new Error(d.detail || 'Error'); return d; }); });
+    }
+
+    loadStats();
+  </script>
+</body>
+</html>

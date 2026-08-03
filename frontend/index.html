@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ArcticStream — OTT Streaming Platform</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      width: 700px; height: 700px;
+      background: radial-gradient(circle, rgba(45,212,191,0.12) 0%, transparent 70%);
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .hero-nav {
+      position: fixed; top: 0; left: 0; right: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1.25rem 2rem;
+      background: rgba(2,11,20,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      z-index: 100;
+    }
+    .hero-logo {
+      display: flex; align-items: center; gap: 10px;
+      font-family: var(--font-display); font-size: 1.4rem; font-weight: 700;
+      text-decoration: none; color: var(--text-primary);
+    }
+    .hero-logo .brand-icon { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, var(--teal-500), var(--ice-400)); display: grid; place-items: center; font-size: 18px; }
+
+    .hero-content { position: relative; z-index: 1; max-width: 780px; }
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 16px; border-radius: 100px;
+      background: var(--teal-glow); border: 1px solid rgba(45,212,191,0.25);
+      font-size: 0.8rem; font-weight: 600; color: var(--teal-400);
+      margin-bottom: 1.5rem;
+      letter-spacing: 0.04em;
+    }
+    .hero-title {
+      font-family: var(--font-display);
+      font-size: clamp(2.5rem, 6vw, 4.5rem);
+      font-weight: 800;
+      line-height: 1.1;
+      margin-bottom: 1.25rem;
+      letter-spacing: -0.02em;
+    }
+    .hero-subtitle {
+      font-size: 1.125rem; color: var(--text-secondary);
+      line-height: 1.7; margin-bottom: 2.5rem;
+      max-width: 560px; margin-left: auto; margin-right: auto;
+    }
+    .hero-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-bottom: 3rem; }
+
+    .hero-stats {
+      display: flex; gap: 2.5rem; justify-content: center;
+      flex-wrap: wrap; margin-bottom: 4rem;
+    }
+    .hero-stat { text-align: center; }
+    .hero-stat-num { font-family: var(--font-display); font-size: 1.75rem; font-weight: 800; color: var(--teal-400); }
+    .hero-stat-label { font-size: 0.8rem; color: var(--text-secondary); }
+
+    /* Features */
+    .features-section { padding: 5rem 2rem; }
+    .features-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem; max-width: 1100px; margin: 0 auto;
+    }
+    .feature-card {
+      background: var(--surface-1); border: 1px solid var(--border);
+      border-radius: var(--radius-xl); padding: 1.75rem;
+      transition: all 0.3s;
+    }
+    .feature-card:hover { border-color: var(--border-hover); transform: translateY(-4px); box-shadow: var(--shadow-glow); }
+    .feature-icon {
+      width: 52px; height: 52px; border-radius: var(--radius-md);
+      background: var(--teal-glow); border: 1px solid rgba(45,212,191,0.2);
+      display: grid; place-items: center; font-size: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .feature-title { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .feature-desc { font-size: 0.875rem; color: var(--text-secondary); line-height: 1.7; }
+
+    /* How it works */
+    .how-section { padding: 5rem 2rem; background: linear-gradient(180deg, transparent, rgba(45,212,191,0.03) 50%, transparent); }
+    .how-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 2rem; max-width: 900px; margin: 2.5rem auto 0; }
+    .how-step { text-align: center; }
+    .step-num {
+      width: 52px; height: 52px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--teal-600), var(--teal-500));
+      color: var(--arctic-950); font-family: var(--font-display); font-size: 1.25rem; font-weight: 800;
+      display: grid; place-items: center; margin: 0 auto 1rem;
+      box-shadow: 0 0 20px var(--teal-glow-strong);
+    }
+    .step-title { font-family: var(--font-display); font-weight: 700; margin-bottom: 0.375rem; }
+    .step-desc { font-size: 0.875rem; color: var(--text-secondary); }
+
+    /* Plans preview */
+    .plans-preview { padding: 5rem 2rem; }
+    .section-label {
+      text-align: center; margin-bottom: 3rem;
+    }
+    .section-label h2 {
+      font-family: var(--font-display); font-size: 2rem; font-weight: 700; margin-bottom: 0.5rem;
+    }
+    .section-label p { color: var(--text-secondary); }
+
+    /* CTA */
+    .cta-section {
+      padding: 5rem 2rem; text-align: center;
+      background: linear-gradient(135deg, var(--arctic-850), var(--arctic-700));
+      border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+      margin: 2rem 0;
+    }
+    .cta-section h2 { font-family: var(--font-display); font-size: 2rem; font-weight: 700; margin-bottom: 0.75rem; }
+    .cta-section p { color: var(--text-secondary); margin-bottom: 2rem; }
+
+    /* Footer */
+    footer {
+      padding: 2rem;
+      text-align: center;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted); font-size: 0.825rem;
+    }
+    footer a { color: var(--teal-400); text-decoration: none; }
+
+    /* Media strip */
+    .media-strip {
+      display: flex; gap: 1rem; overflow-x: auto; padding: 0 2rem 1rem;
+      scrollbar-width: none; max-width: 1100px; margin: 0 auto;
+    }
+    .media-strip::-webkit-scrollbar { display: none; }
+    .strip-card {
+      flex-shrink: 0; width: 180px;
+      background: var(--surface-1); border: 1px solid var(--border);
+      border-radius: var(--radius-md); overflow: hidden; cursor: pointer;
+      transition: all 0.3s;
+    }
+    .strip-card:hover { border-color: var(--border-hover); transform: scale(1.03); }
+    .strip-thumb {
+      height: 100px;
+      background: linear-gradient(135deg, var(--arctic-800), var(--arctic-600));
+      display: grid; place-items: center; font-size: 2.5rem;
+    }
+    .strip-info { padding: 0.625rem; }
+    .strip-title { font-size: 0.8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .strip-type { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <!-- Nav -->
+  <nav class="hero-nav">
+    <a href="index.html" class="hero-logo">
+      <div class="brand-icon">▶</div>
+      Arctic<span class="text-teal">Stream</span>
+    </a>
+    <div style="display:flex;gap:0.75rem;align-items:center">
+      <a href="pages/login.html" class="btn btn-ghost btn-sm">Sign In</a>
+      <a href="pages/register.html" class="btn btn-primary btn-sm">Get Started Free</a>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-content">
+      <div class="hero-eyebrow">
+        <span>🔑</span> Secured with JWT + API Key Authentication
+      </div>
+      <h1 class="hero-title">
+        Stream Everything.<br>
+        <span class="gradient-text">Securely.</span>
+      </h1>
+      <p class="hero-subtitle">
+        ArcticStream is a full-stack OTT platform with enterprise-grade security.
+        Movies, series, and music — all protected by dual-layer authentication.
+      </p>
+      <div class="hero-actions">
+        <a href="pages/register.html" class="btn btn-primary btn-lg">Start Streaming Free</a>
+        <a href="pages/login.html" class="btn btn-secondary btn-lg">Sign In</a>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat"><div class="hero-stat-num">JWT</div><div class="hero-stat-label">Token Auth</div></div>
+        <div class="hero-stat"><div class="hero-stat-num">API</div><div class="hero-stat-label">Key Protection</div></div>
+        <div class="hero-stat"><div class="hero-stat-num">3</div><div class="hero-stat-label">Plan Tiers</div></div>
+        <div class="hero-stat"><div class="hero-stat-num">4K</div><div class="hero-stat-label">Quality</div></div>
+      </div>
+    </div>
+
+    <!-- Floating preview strip -->
+    <div style="width:100%;position:relative;z-index:1">
+      <div class="media-strip" id="landing-strip">
+        <div class="strip-card"><div class="strip-thumb">🎬</div><div class="strip-info"><div class="strip-title">Action Movie</div><div class="strip-type">Movie · Free</div></div></div>
+        <div class="strip-card"><div class="strip-thumb">📺</div><div class="strip-info"><div class="strip-title">Drama Series</div><div class="strip-type">Series · Basic</div></div></div>
+        <div class="strip-card"><div class="strip-thumb">🎵</div><div class="strip-info"><div class="strip-title">Pop Playlist</div><div class="strip-type">Music · Free</div></div></div>
+        <div class="strip-card"><div class="strip-thumb">🎬</div><div class="strip-info"><div class="strip-title">Sci-Fi Epic</div><div class="strip-type">Movie · Premium</div></div></div>
+        <div class="strip-card"><div class="strip-thumb">🎵</div><div class="strip-info"><div class="strip-title">Jazz Collection</div><div class="strip-type">Music · Basic</div></div></div>
+        <div class="strip-card"><div class="strip-thumb">📺</div><div class="strip-info"><div class="strip-title">Thriller Series</div><div class="strip-type">Series · Premium</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features-section">
+    <div class="section-label">
+      <h2>Built for <span class="gradient-text">Real-World Security</span></h2>
+      <p>Every feature reflects how production OTT platforms actually work</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🔐</div>
+        <div class="feature-title">Dual-Layer Authentication</div>
+        <div class="feature-desc">Every stream requires both a valid JWT access token and a user-specific API key — just like Amazon Prime's internal architecture.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⚡</div>
+        <div class="feature-title">Adaptive HTTP Streaming</div>
+        <div class="feature-desc">FastAPI serves video and audio with range-request support, enabling seeking, buffering, and resume — no direct file access possible.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💎</div>
+        <div class="feature-title">Plan-Gated Content</div>
+        <div class="feature-desc">Free, Basic, and Premium tiers with real enforcement. Content is hidden at the API level — not just the UI — until the right plan is active.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔑</div>
+        <div class="feature-title">API Key Lifecycle</div>
+        <div class="feature-desc">Generate, name, revoke, and expire API keys. Keys are hashed with SHA-256 before storage — raw keys are shown only once.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <div class="feature-title">Watch History & Progress</div>
+        <div class="feature-desc">Playback progress is tracked server-side. Resume where you left off, view recently played, and manage your watchlist.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⚙</div>
+        <div class="feature-title">Admin Content Pipeline</div>
+        <div class="feature-desc">Upload videos and music, assign genres and plan tiers, toggle visibility, and monitor platform-wide stats from a dedicated admin panel.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="how-section">
+    <div class="section-label">
+      <h2>How It <span class="gradient-text">Works</span></h2>
+      <p>From signup to streaming in four steps</p>
+    </div>
+    <div class="how-steps">
+      <div class="how-step">
+        <div class="step-num">1</div>
+        <div class="step-title">Create Account</div>
+        <div class="step-desc">Register with email and password. JWT tokens are issued automatically on login.</div>
+      </div>
+      <div class="how-step">
+        <div class="step-num">2</div>
+        <div class="step-title">Choose a Plan</div>
+        <div class="step-desc">Pick Free, Basic, or Premium. Plans unlock content tiers and HD/4K quality.</div>
+      </div>
+      <div class="how-step">
+        <div class="step-num">3</div>
+        <div class="step-title">Generate API Key</div>
+        <div class="step-desc">Create a named API key from your profile. Set it active for streaming access.</div>
+      </div>
+      <div class="how-step">
+        <div class="step-num">4</div>
+        <div class="step-title">Start Streaming</div>
+        <div class="step-desc">Browse and play content. Every stream is verified server-side with JWT + API key.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Plans preview -->
+  <section class="plans-preview">
+    <div class="section-label">
+      <h2>Simple, Honest <span class="gradient-text">Pricing</span></h2>
+      <p>No hidden fees. Start free and upgrade whenever.</p>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1.25rem;max-width:800px;margin:0 auto">
+      <div class="feature-card" style="text-align:center">
+        <div style="font-size:2rem;margin-bottom:0.75rem">🌊</div>
+        <div class="feature-title">Free</div>
+        <div style="font-family:var(--font-display);font-size:2rem;font-weight:800;color:var(--teal-400);margin:0.5rem 0">₹0</div>
+        <div class="feature-desc">Free content, SD quality, with ads</div>
+      </div>
+      <div class="feature-card" style="text-align:center;border-color:var(--teal-400)">
+        <div style="font-size:2rem;margin-bottom:0.75rem">⭐</div>
+        <div class="feature-title">Basic</div>
+        <div style="font-family:var(--font-display);font-size:2rem;font-weight:800;color:var(--teal-400);margin:0.5rem 0">₹829<span style="font-size:1rem;font-weight:400;color:var(--text-muted)">/mo</span></div>
+        <div class="feature-desc">HD quality, no ads, basic & free content</div>
+      </div>
+      <div class="feature-card" style="text-align:center;background:linear-gradient(160deg,var(--arctic-800),var(--arctic-700))">
+        <div style="font-size:2rem;margin-bottom:0.75rem">💎</div>
+        <div class="feature-title">Premium</div>
+        <div style="font-family:var(--font-display);font-size:2rem;font-weight:800;color:var(--teal-400);margin:0.5rem 0">₹1659<span style="font-size:1rem;font-weight:400;color:var(--text-muted)">/mo</span></div>
+        <div class="feature-desc">4K Ultra HD, all content, offline download</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta-section">
+    <h2>Ready to start streaming?</h2>
+    <p>Create your free account in under 60 seconds. No credit card required.</p>
+    <a href="pages/register.html" class="btn btn-primary btn-lg">Create Free Account →</a>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div style="margin-bottom:0.75rem">
+      <strong style="color:var(--text-primary)">Arctic<span style="color:var(--teal-400)">Stream</span></strong>
+      — Full-stack OTT Platform · FastAPI + Vanilla JS + PostgreSQL
+    </div>
+    <div>
+      <a href="pages/login.html">Sign In</a> ·
+      <a href="pages/register.html">Register</a> ·
+      <a href="pages/subscription.html">Plans</a>
+    </div>
+    <div style="margin-top:0.75rem">© 2025 ArcticStream. Built as an educational full-stack project.</div>
+  </footer>
+
+  <div id="toast-container"></div>
+  <script src="js/api.js"></script>
+  <script>
+    // Redirect logged-in users
+    if (Auth.isLoggedIn()) {
+      const goBtn = document.querySelectorAll('.hero-actions a');
+      goBtn.forEach(b => {
+        if (b.textContent.includes('Streaming') || b.textContent.includes('Sign In')) {
+          b.href = 'pages/dashboard.html';
+          b.textContent = b === goBtn[0] ? '▶ Go to Dashboard' : 'My Account';
+        }
+      });
+    }
+  </script>
+</body>
+</html>

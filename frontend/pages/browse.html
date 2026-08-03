@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browse — ArcticStream</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .search-bar { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .search-input-wrap { flex: 1; min-width: 220px; position: relative; }
+    .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+    .search-input { padding-left: 36px; }
+    .network-error-bar { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.25); border-radius: var(--radius-md); padding: 0.875rem 1.25rem; display: none; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; }
+    .network-error-bar.visible { display: flex; }
+  </style>
+</head>
+<body>
+  <div id="navbar"></div>
+  <div class="main-content">
+    <div class="page-header">
+      <h1 class="page-title">Browse Content</h1>
+      <p class="page-subtitle">Discover movies, series, and music across all categories</p>
+    </div>
+
+    <!-- Network error -->
+    <div class="network-error-bar" id="network-error">
+      <span style="font-size:1.25rem">⚠</span>
+      <span style="flex:1;font-size:0.875rem"><strong>Connection Error</strong> — Could not load content from server.</span>
+      <button class="btn btn-ghost btn-sm" onclick="retryLoad()">↺ Retry</button>
+    </div>
+
+    <!-- Search & Filter -->
+    <div class="search-bar">
+      <div class="search-input-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="search" id="search-input" class="form-control search-input" placeholder="Search titles, genres, artists…">
+      </div>
+      <select id="type-filter" class="form-control" style="width:auto;min-width:140px">
+        <option value="">All Types</option>
+        <option value="movie">Movies</option>
+        <option value="series">Series</option>
+        <option value="music">Music</option>
+      </select>
+      <select id="plan-filter" class="form-control" style="width:auto;min-width:140px">
+        <option value="">All Plans</option>
+        <option value="free">Free</option>
+        <option value="basic">Basic</option>
+        <option value="premium">Premium</option>
+      </select>
+    </div>
+
+    <!-- Filter chips -->
+    <div class="filter-bar" id="filter-chips">
+      <button class="filter-chip active" data-type="">All</button>
+      <button class="filter-chip" data-type="movie">🎬 Movies</button>
+      <button class="filter-chip" data-type="series">📺 Series</button>
+      <button class="filter-chip" data-type="music">🎵 Music</button>
+    </div>
+
+    <!-- Content grid -->
+    <div class="content-grid" id="content-grid">
+      <div class="loading-overlay" style="grid-column:1/-1">
+        <div class="spinner"></div><span>Loading content…</span>
+      </div>
+    </div>
+
+    <div id="empty-state" class="hidden">
+      <div class="empty-state">
+        <div class="empty-state-icon">🔍</div>
+        <h3>No results found</h3>
+        <p>Try different filters or search terms</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    requireAuth();
+    document.getElementById('navbar').innerHTML = buildNavbar('browse');
+
+    let allContent = [];
+    let activeType = '';
+    const params = new URLSearchParams(location.search);
+    if (params.get('type')) activeType = params.get('type');
+
+    function retryLoad() {
+      document.getElementById('network-error').classList.remove('visible');
+      loadContent();
+    }
+
+    async function loadContent() {
+      const grid = document.getElementById('content-grid');
+      grid.innerHTML = '<div class="loading-overlay" style="grid-column:1/-1"><div class="spinner"></div><span>Loading…</span></div>';
+      document.getElementById('network-error').classList.remove('visible');
+
+      try {
+        const p = {};
+        if (activeType) p.content_type = activeType;
+        allContent = await api.listContent(p);
+        renderContent(allContent);
+      } catch (err) {
+        grid.innerHTML = '';
+        if (err.message.includes('fetch') || err.status === 0 || !err.status) {
+          document.getElementById('network-error').classList.add('visible');
+        } else {
+          grid.innerHTML = '<div class="alert alert-error" style="grid-column:1/-1">' + err.message + ' <button class="btn btn-ghost btn-sm" onclick="loadContent()">Retry</button></div>';
+        }
+      }
+    }
+
+    function renderContent(items) {
+      const grid = document.getElementById('content-grid');
+      const empty = document.getElementById('empty-state');
+      const searchVal = document.getElementById('search-input').value.toLowerCase();
+      const planFilter = document.getElementById('plan-filter').value;
+
+      let filtered = items;
+      if (searchVal) filtered = filtered.filter(function(c) {
+        return c.title.toLowerCase().includes(searchVal) ||
+          (c.genre||'').toLowerCase().includes(searchVal) ||
+          (c.artist||'').toLowerCase().includes(searchVal) ||
+          (c.director||'').toLowerCase().includes(searchVal);
+      });
+      if (planFilter) filtered = filtered.filter(function(c) { return c.required_plan === planFilter; });
+
+      if (!filtered.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = filtered.map(function(c) {
+        const playerPage = c.content_type === 'music' ? 'music-player' : 'video-player';
+        return '<div class="content-card" onclick="window.location.href=\'' + playerPage + '.html?id=' + c.id + '\'">' +
+          '<div class="content-card-thumb">' +
+          (c.thumbnail_path ? '<img src="http://localhost:8000/thumbnails/' + c.thumbnail_path.split('/').pop() + '" alt="' + c.title + '" onerror="this.style.display=\'none\'">' : '') +
+          '<div class="content-card-thumb-placeholder">' + typeIcon(c.content_type) + '</div>' +
+          planBadge(c.required_plan) +
+          '<div class="content-card-play"><div class="play-icon">▶</div></div>' +
+          '</div>' +
+          '<div class="content-card-body">' +
+          '<div class="content-card-title" title="' + c.title + '">' + c.title + '</div>' +
+          '<div class="content-card-meta"><span>' + typeIcon(c.content_type) + '</span><span>' + (c.genre || c.content_type) + '</span><span>·</span><span>' + formatDuration(c.duration_seconds) + '</span></div>' +
+          (c.artist ? '<div class="text-xs text-muted mt-1">' + c.artist + '</div>' : '') +
+          '</div></div>';
+      }).join('');
+    }
+
+    // Filter chips
+    document.querySelectorAll('.filter-chip').forEach(function(chip) {
+      chip.addEventListener('click', function() {
+        document.querySelectorAll('.filter-chip').forEach(function(c) { c.classList.remove('active'); });
+        chip.classList.add('active');
+        activeType = chip.dataset.type;
+        document.getElementById('type-filter').value = activeType;
+        loadContent();
+      });
+    });
+
+    document.getElementById('type-filter').addEventListener('change', function(e) {
+      activeType = e.target.value;
+      document.querySelectorAll('.filter-chip').forEach(function(c) {
+        c.classList.toggle('active', c.dataset.type === activeType);
+      });
+      loadContent();
+    });
+
+    document.getElementById('search-input').addEventListener('input', function() { renderContent(allContent); });
+    document.getElementById('plan-filter').addEventListener('change', function() { renderContent(allContent); });
+
+    if (activeType) {
+      document.querySelectorAll('.filter-chip').forEach(function(c) {
+        c.classList.toggle('active', c.dataset.type === activeType);
+      });
+    }
+
+    loadContent();
+  </script>
+</body>
+</html>

@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — ArcticStream</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .hero-banner {
+      background: linear-gradient(135deg, var(--arctic-850), var(--arctic-700));
+      border: 1px solid var(--border); border-radius: var(--radius-xl);
+      padding: 2rem 2.5rem; margin-bottom: 2rem; position: relative; overflow: hidden;
+    }
+    .hero-banner::before {
+      content: ''; position: absolute; right: -80px; top: -80px;
+      width: 300px; height: 300px;
+      background: radial-gradient(circle, var(--teal-glow-strong), transparent 70%);
+      pointer-events: none;
+    }
+    .hero-greeting { font-size: 0.875rem; color: var(--teal-400); font-weight: 600; margin-bottom: 0.5rem; }
+    .hero-title { font-family: var(--font-display); font-size: 1.8rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .hero-sub { color: var(--text-secondary); }
+    .hero-actions { margin-top: 1.5rem; display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    .plan-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 100px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+    .plan-free { background: rgba(16,185,129,.15); color: var(--success); border: 1px solid rgba(16,185,129,.3); }
+    .plan-basic { background: rgba(56,189,248,.15); color: var(--ice-400); border: 1px solid rgba(56,189,248,.3); }
+    .plan-premium { background: rgba(245,158,11,.15); color: #f59e0b; border: 1px solid rgba(245,158,11,.3); }
+    .continue-item {
+      display: flex; align-items: center; gap: 1rem; padding: 0.875rem;
+      border: 1px solid var(--border); border-radius: var(--radius-md);
+      background: var(--surface-1); cursor: pointer; transition: all 0.2s;
+      text-decoration: none; color: inherit;
+    }
+    .continue-item:hover { border-color: var(--border-hover); background: var(--surface-2); }
+    .continue-thumb { width: 72px; height: 48px; border-radius: 6px; background: linear-gradient(135deg, var(--arctic-700), var(--arctic-600)); display: grid; place-items: center; font-size: 1.5rem; flex-shrink: 0; }
+    .continue-info { flex: 1; min-width: 0; }
+    .continue-title { font-weight: 600; font-size: 0.9rem; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .continue-meta { font-size: 0.75rem; color: var(--text-secondary); }
+    .quick-action {
+      flex: 1; min-width: 140px; display: flex; flex-direction: column; align-items: center;
+      gap: 0.5rem; padding: 1.25rem; background: var(--surface-1); border: 1px solid var(--border);
+      border-radius: var(--radius-md); cursor: pointer; text-decoration: none; color: inherit;
+      transition: all 0.2s; text-align: center;
+    }
+    .quick-action:hover { border-color: var(--border-hover); background: var(--surface-2); color: var(--teal-400); }
+    .quick-action-icon { font-size: 1.75rem; }
+    .quick-action-label { font-size: 0.8rem; font-weight: 600; }
+
+    /* Subscription expired / warning banners */
+    .sub-expired-banner {
+      background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3);
+      border-radius: var(--radius-lg); padding: 1.25rem 1.5rem;
+      display: none; align-items: center; justify-content: space-between;
+      gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem;
+    }
+    .sub-expired-banner.visible { display: flex; }
+    .sub-expiring-banner {
+      background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.3);
+      border-radius: var(--radius-lg); padding: 1.25rem 1.5rem;
+      display: none; align-items: center; justify-content: space-between;
+      gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem;
+    }
+    .sub-expiring-banner.visible { display: flex; }
+    .sub-paused-banner {
+      background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.3);
+      border-radius: var(--radius-lg); padding: 1.25rem 1.5rem;
+      display: none; align-items: center; justify-content: space-between;
+      gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem;
+    }
+    .sub-paused-banner.visible { display: flex; }
+
+    /* Network error */
+    .network-error-banner {
+      background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.25);
+      border-radius: var(--radius-md); padding: 1rem 1.25rem;
+      display: none; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem;
+    }
+    .network-error-banner.visible { display: flex; }
+
+    /* Usage progress bars */
+    .usage-mini { margin-top: 0.75rem; }
+    .usage-mini-row { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
+    .usage-mini-label { font-size: 0.75rem; color: var(--text-secondary); width: 80px; flex-shrink: 0; }
+    .usage-mini-bar { flex: 1; height: 5px; background: var(--arctic-700); border-radius: 3px; overflow: hidden; }
+    .usage-mini-fill { height: 100%; border-radius: 3px; }
+    .fill-normal { background: linear-gradient(90deg, var(--teal-600), var(--teal-400)); }
+    .fill-warning { background: linear-gradient(90deg, #f59e0b, #d97706); }
+    .fill-exceeded { background: var(--error); }
+    .usage-mini-val { font-size: 0.72rem; color: var(--text-muted); width: 60px; text-align: right; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <div id="navbar"></div>
+  <div class="main-content">
+
+    <!-- Network error -->
+    <div class="network-error-banner" id="network-banner">
+      <span style="font-size:1.25rem">⚠</span>
+      <span style="flex:1;font-size:0.875rem"><strong>Connection issue</strong> — Some data may be unavailable.</span>
+      <button class="btn btn-ghost btn-sm" onclick="retryAll()">↺ Retry</button>
+    </div>
+
+    <!-- Subscription expired -->
+    <div class="sub-expired-banner" id="expired-banner">
+      <div style="display:flex;align-items:center;gap:0.75rem">
+        <span style="font-size:1.5rem">⏰</span>
+        <div>
+          <div style="font-weight:700;color:var(--error)">Subscription Expired</div>
+          <div class="text-sm text-muted">Your plan has expired. You now have Free plan access only.</div>
+        </div>
+      </div>
+      <a href="subscription.html" class="btn btn-primary btn-sm">Renew Now →</a>
+    </div>
+
+    <!-- Subscription expiring soon -->
+    <div class="sub-expiring-banner" id="expiring-banner">
+      <div style="display:flex;align-items:center;gap:0.75rem">
+        <span style="font-size:1.5rem">⚡</span>
+        <div>
+          <div style="font-weight:700;color:#f59e0b">Subscription Expiring Soon</div>
+          <div class="text-sm text-muted" id="expiring-msg">Your plan expires in a few days.</div>
+        </div>
+      </div>
+      <a href="subscription.html" class="btn btn-secondary btn-sm">Manage Plan</a>
+    </div>
+
+    <!-- Subscription paused -->
+    <div class="sub-paused-banner" id="paused-banner">
+      <div style="display:flex;align-items:center;gap:0.75rem">
+        <span style="font-size:1.5rem">⏸</span>
+        <div>
+          <div style="font-weight:700;color:var(--ice-400)">Subscription Paused</div>
+          <div class="text-sm text-muted">Your subscription is paused. Contact admin to resume.</div>
+        </div>
+      </div>
+      <a href="subscription.html" class="btn btn-ghost btn-sm">View Details</a>
+    </div>
+
+    <!-- Hero -->
+    <div class="hero-banner">
+      <div class="hero-greeting">Good to see you again</div>
+      <h1 class="hero-title" id="hero-name">Loading…</h1>
+      <p class="hero-sub">
+        Your plan: <span id="plan-badge" class="plan-pill plan-free">Free</span>
+        &nbsp;·&nbsp; <span id="sub-expiry" class="text-muted text-sm"></span>
+      </p>
+      <div class="hero-actions">
+        <a href="browse.html" class="btn btn-primary btn-lg">▶ Start Watching</a>
+        <a href="subscription.html" class="btn btn-secondary">Upgrade Plan</a>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid" id="stats-grid" style="margin-bottom:2rem"></div>
+
+    <!-- Usage metrics mini -->
+    <div class="section">
+      <div class="card" id="usage-card">
+        <div class="card-header">
+          <span class="card-title">📊 Your Usage</span>
+          <a href="subscription.html" class="text-teal text-sm">View Full Metrics →</a>
+        </div>
+        <div id="usage-mini-content"><div class="spinner" style="margin:0 auto;display:block"></div></div>
+      </div>
+    </div>
+
+    <!-- Quick actions -->
+    <div class="section">
+      <div class="section-header"><h2 class="section-title">Quick Access</h2></div>
+      <div style="display:flex;gap:1rem;flex-wrap:wrap;">
+        <a href="browse.html?type=movie" class="quick-action"><span class="quick-action-icon">🎬</span><span class="quick-action-label">Movies</span></a>
+        <a href="browse.html?type=series" class="quick-action"><span class="quick-action-icon">📺</span><span class="quick-action-label">Series</span></a>
+        <a href="browse.html?type=music" class="quick-action"><span class="quick-action-icon">🎵</span><span class="quick-action-label">Music</span></a>
+        <a href="profile.html#favorites" class="quick-action"><span class="quick-action-icon">♥</span><span class="quick-action-label">Favorites</span></a>
+        <a href="profile.html#apikeys" class="quick-action"><span class="quick-action-icon">🔑</span><span class="quick-action-label">API Keys</span></a>
+        <a href="subscription.html" class="quick-action"><span class="quick-action-icon">💎</span><span class="quick-action-label">Plans</span></a>
+      </div>
+    </div>
+
+    <!-- Continue watching -->
+    <div class="section">
+      <div class="section-header">
+        <h2 class="section-title">Continue Watching</h2>
+        <a href="profile.html" class="text-teal text-sm">See all →</a>
+      </div>
+      <div id="continue-list" style="display:flex;flex-direction:column;gap:0.75rem;">
+        <div class="loading-overlay"><div class="spinner"></div><span>Loading…</span></div>
+      </div>
+    </div>
+
+    <!-- Featured content -->
+    <div class="section">
+      <div class="section-header">
+        <h2 class="section-title">Featured Content</h2>
+        <a href="browse.html" class="text-teal text-sm">Browse all →</a>
+      </div>
+      <div class="content-grid" id="featured-grid">
+        <div class="loading-overlay" style="grid-column:1/-1"><div class="spinner"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    requireAuth();
+    document.getElementById('navbar').innerHTML = buildNavbar('dashboard');
+
+    const PLAN_LIMITS = {
+      free:    { streams: 10, favorites: 5 },
+      basic:   { streams: 100, favorites: 50 },
+      premium: { streams: 9999, favorites: 9999 },
+    };
+
+    function retryAll() {
+      document.getElementById('network-banner').classList.remove('visible');
+      init();
+    }
+
+    async function init() {
+      const user = Auth.getUser();
+      document.getElementById('hero-name').textContent = 'Hey, ' + (user?.full_name || user?.username || 'there') + ' 👋';
+
+      await Promise.allSettled([
+        loadSubscription(),
+        loadHistory(),
+        loadFeatured(),
+        loadUsageMini(),
+      ]);
+    }
+
+    async function loadSubscription() {
+      try {
+        const sub = await api.getMySubscription();
+        const planClass = { free: 'plan-free', basic: 'plan-basic', premium: 'plan-premium' }[sub.plan] || 'plan-free';
+        document.getElementById('plan-badge').className = 'plan-pill ' + planClass;
+        document.getElementById('plan-badge').textContent = sub.plan.charAt(0).toUpperCase() + sub.plan.slice(1);
+
+        // Check paused
+        if (sub.is_paused) {
+          document.getElementById('paused-banner').classList.add('visible');
+        }
+
+        // Check expiry
+        if (sub.expires_at) {
+          const expDate = new Date(sub.expires_at);
+          const now = new Date();
+          const daysLeft = Math.floor((expDate - now) / (1000 * 60 * 60 * 24));
+
+          if (expDate < now) {
+            document.getElementById('expired-banner').classList.add('visible');
+            document.getElementById('sub-expiry').textContent = 'Expired ' + formatDate(sub.expires_at);
+          } else if (daysLeft <= 7) {
+            document.getElementById('expiring-banner').classList.add('visible');
+            document.getElementById('expiring-msg').textContent = 'Your ' + sub.plan + ' plan expires in ' + daysLeft + ' day' + (daysLeft !== 1 ? 's' : '') + '.';
+            document.getElementById('sub-expiry').textContent = 'Expires in ' + daysLeft + 'd';
+          } else {
+            document.getElementById('sub-expiry').textContent = 'Expires ' + formatDate(sub.expires_at);
+          }
+        } else {
+          document.getElementById('sub-expiry').textContent = sub.plan === 'free' ? 'Unlimited free access' : 'No expiry set';
+        }
+      } catch (err) {
+        document.getElementById('network-banner').classList.add('visible');
+      }
+    }
+
+    async function loadUsageMini() {
+      const container = document.getElementById('usage-mini-content');
+      try {
+        const [sub, history, favs] = await Promise.all([api.getMySubscription(), api.getHistory(), api.getFavorites()]);
+        const plan = sub.plan || 'free';
+        const limits = PLAN_LIMITS[plan];
+
+        function miniBar(label, val, max) {
+          const unlimited = max >= 9999;
+          const pct = unlimited ? 20 : Math.min(100, Math.round((val / max) * 100));
+          const cls = unlimited ? 'fill-normal' : pct >= 100 ? 'fill-exceeded' : pct >= 80 ? 'fill-warning' : 'fill-normal';
+          const warn = !unlimited && pct >= 80 ? (pct >= 100 ? ' ⚠' : ' ⚡') : '';
+          return '<div class="usage-mini-row">' +
+            '<span class="usage-mini-label">' + label + warn + '</span>' +
+            '<div class="usage-mini-bar"><div class="usage-mini-fill ' + cls + '" style="width:' + pct + '%"></div></div>' +
+            '<span class="usage-mini-val">' + val + ' / ' + (unlimited ? '∞' : max) + '</span>' +
+            '</div>';
+        }
+
+        container.innerHTML = '<div class="usage-mini">' +
+          miniBar('Streams', history.length, limits.streams) +
+          miniBar('Favorites', favs.length, limits.favorites) +
+          '</div>' +
+          (plan === 'free' ? '<div class="text-xs text-muted" style="margin-top:0.5rem">💡 <a href="subscription.html" class="text-teal">Upgrade</a> for unlimited streaming</div>' : '');
+      } catch(e) {
+        container.innerHTML = '<p class="text-muted text-sm">Usage data unavailable.</p>';
+      }
+    }
+
+    async function loadHistory() {
+      const list = document.getElementById('continue-list');
+      try {
+        const history = await api.getHistory();
+
+        // Stats
+        try {
+          const content = await api.listContent({ limit: 50 });
+          const movies = content.filter(function(c) { return c.content_type === 'movie'; }).length;
+          const music = content.filter(function(c) { return c.content_type === 'music'; }).length;
+          document.getElementById('stats-grid').innerHTML =
+            '<div class="stat-card"><div class="stat-value">' + content.length + '</div><div class="stat-label">Total Titles</div></div>' +
+            '<div class="stat-card"><div class="stat-value">' + movies + '</div><div class="stat-label">Movies & Series</div></div>' +
+            '<div class="stat-card"><div class="stat-value">' + music + '</div><div class="stat-label">Music Tracks</div></div>' +
+            '<div class="stat-card"><div class="stat-value">' + history.length + '</div><div class="stat-label">Watched</div></div>';
+        } catch(e) {}
+
+        if (!history.length) {
+          list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🎬</div><h3>Nothing here yet</h3><p>Start watching to build your history</p></div>';
+          return;
+        }
+        list.innerHTML = history.slice(0, 5).map(function(h) {
+          const playerPage = h.content?.content_type === 'music' ? 'music-player' : 'video-player';
+          const pct = h.content?.duration_seconds
+            ? Math.min(100, Math.round((h.progress_seconds / h.content.duration_seconds) * 100)) : 0;
+          return '<a href="' + playerPage + '.html?id=' + h.content_id + '" class="continue-item">' +
+            '<div class="continue-thumb">' + typeIcon(h.content?.content_type) + '</div>' +
+            '<div class="continue-info">' +
+            '<div class="continue-title">' + (h.content?.title || 'Unknown') + '</div>' +
+            '<div class="continue-meta">' + (h.content?.content_type || '') + ' · ' + formatDate(h.watched_at) + '</div>' +
+            (h.content?.duration_seconds ? '<div class="progress-bar"><div class="progress-fill" style="width:' + pct + '%"></div></div>' : '') +
+            '</div>' +
+            '<span style="color:var(--text-muted);font-size:1.25rem">▶</span></a>';
+        }).join('');
+      } catch(err) {
+        list.innerHTML = '<div class="alert alert-error text-sm">Failed to load history. <button class="btn btn-ghost btn-sm" onclick="loadHistory()">Retry</button></div>';
+      }
+    }
+
+    async function loadFeatured() {
+      const grid = document.getElementById('featured-grid');
+      try {
+        const content = await api.listContent({ limit: 8 });
+        if (!content.length) {
+          grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">🎬</div><h3>No content yet</h3><p>Ask an admin to upload content</p></div>';
+          return;
+        }
+        grid.innerHTML = content.map(function(c) {
+          const playerPage = c.content_type === 'music' ? 'music-player' : 'video-player';
+          return '<div class="content-card" onclick="window.location.href=\'' + playerPage + '.html?id=' + c.id + '\'">' +
+            '<div class="content-card-thumb">' +
+            (c.thumbnail_path ? '<img src="http://localhost:8000/thumbnails/' + c.thumbnail_path.split('/').pop() + '" alt="' + c.title + '" onerror="this.style.display=\'none\'">' : '') +
+            '<div class="content-card-thumb-placeholder">' + typeIcon(c.content_type) + '</div>' +
+            planBadge(c.required_plan) +
+            '<div class="content-card-play"><div class="play-icon">▶</div></div>' +
+            '</div>' +
+            '<div class="content-card-body">' +
+            '<div class="content-card-title" title="' + c.title + '">' + c.title + '</div>' +
+            '<div class="content-card-meta"><span>' + typeIcon(c.content_type) + '</span><span>' + (c.genre || c.content_type) + '</span><span>·</span><span>' + formatDuration(c.duration_seconds) + '</span></div>' +
+            '</div></div>';
+        }).join('');
+      } catch(err) {
+        grid.innerHTML = '<div class="alert alert-error" style="grid-column:1/-1">Failed to load content. <button class="btn btn-ghost btn-sm" onclick="loadFeatured()">Retry</button></div>';
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

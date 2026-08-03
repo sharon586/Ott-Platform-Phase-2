@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Music Player — ArcticStream</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .music-layout {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .music-layout { grid-template-columns: 1fr; } }
+
+    /* Album art card */
+    .album-card {
+      background: linear-gradient(135deg, var(--arctic-850), var(--arctic-700));
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 2rem;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .album-card::before {
+      content: '';
+      position: absolute;
+      width: 280px; height: 280px;
+      background: radial-gradient(circle, var(--teal-glow-strong), transparent 70%);
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .album-art {
+      width: 200px; height: 200px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--arctic-600), var(--teal-600));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 5rem;
+      margin: 0 auto 1.5rem;
+      border: 3px solid var(--border-hover);
+      box-shadow: 0 0 40px var(--teal-glow-strong);
+      position: relative;
+      z-index: 1;
+      transition: transform 0.3s;
+    }
+    .album-art.spinning { animation: spin 4s linear infinite; }
+
+    .track-title {
+      font-family: var(--font-display);
+      font-size: 1.4rem; font-weight: 700;
+      margin-bottom: 0.375rem;
+      position: relative; z-index: 1;
+    }
+    .track-artist {
+      color: var(--teal-400); font-size: 0.95rem; font-weight: 500;
+      margin-bottom: 0.25rem; position: relative; z-index: 1;
+    }
+    .track-meta { color: var(--text-secondary); font-size: 0.8rem; position: relative; z-index: 1; }
+
+    /* Custom audio player */
+    .player-controls {
+      margin-top: 1.75rem;
+      position: relative; z-index: 1;
+    }
+    .progress-wrap {
+      margin-bottom: 0.5rem;
+    }
+    .progress-slider {
+      width: 100%;
+      height: 4px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--arctic-700);
+      border-radius: 2px;
+      cursor: pointer;
+      outline: none;
+    }
+    .progress-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: var(--teal-400);
+      cursor: pointer;
+      box-shadow: 0 0 8px var(--teal-glow);
+    }
+    .time-row {
+      display: flex; justify-content: space-between;
+      font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 1rem;
+    }
+    .control-row {
+      display: flex; align-items: center; justify-content: center; gap: 1rem;
+    }
+    .ctrl-btn {
+      background: none; border: none; color: var(--text-secondary);
+      cursor: pointer; font-size: 1.25rem; padding: 8px;
+      border-radius: 50%; transition: all 0.2s;
+    }
+    .ctrl-btn:hover { color: var(--teal-400); background: var(--teal-glow); }
+    .ctrl-play {
+      width: 56px; height: 56px;
+      background: linear-gradient(135deg, var(--teal-500), var(--teal-600));
+      border-radius: 50%; color: var(--arctic-950); font-size: 1.5rem;
+      display: grid; place-items: center;
+      cursor: pointer; border: none;
+      box-shadow: var(--shadow-button);
+      transition: all 0.2s;
+    }
+    .ctrl-play:hover { transform: scale(1.08); box-shadow: 0 6px 24px rgba(45,212,191,0.45); }
+
+    .volume-row {
+      display: flex; align-items: center; gap: 0.75rem; margin-top: 1rem;
+    }
+    .volume-slider {
+      flex: 1;
+      height: 3px;
+      -webkit-appearance: none; appearance: none;
+      background: var(--arctic-700); border-radius: 2px; cursor: pointer; outline: none;
+    }
+    .volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: var(--teal-400);
+      cursor: pointer;
+    }
+
+    /* Right side */
+    .track-info-panel { display: flex; flex-direction: column; gap: 1.25rem; }
+
+    .lyrics-box {
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      min-height: 200px;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      line-height: 2;
+    }
+
+    .api-key-notice {
+      background: var(--teal-glow);
+      border: 1px solid rgba(45,212,191,0.25);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      font-size: 0.875rem;
+      color: var(--teal-400);
+    }
+    .api-key-notice strong { display: block; margin-bottom: 0.25rem; }
+  </style>
+</head>
+<body>
+  <div id="navbar"></div>
+  <div class="main-content">
+
+    <div id="loading-state" class="loading-overlay" style="min-height:400px">
+      <div class="spinner"></div><span>Loading track…</span>
+    </div>
+
+    <div id="player-area" class="hidden">
+      <div class="music-layout">
+
+        <!-- Left: album + controls -->
+        <div>
+          <div class="album-card">
+            <div class="album-art" id="album-art">🎵</div>
+            <div class="track-title" id="track-title">Loading…</div>
+            <div class="track-artist" id="track-artist"></div>
+            <div class="track-meta" id="track-meta"></div>
+
+            <div class="player-controls">
+              <audio id="audio-el" preload="metadata" style="display:none"></audio>
+
+              <div class="progress-wrap">
+                <input type="range" class="progress-slider" id="progress-slider" min="0" value="0" step="0.1">
+              </div>
+              <div class="time-row">
+                <span id="time-current">0:00</span>
+                <span id="time-total">0:00</span>
+              </div>
+
+              <div class="control-row">
+                <button class="ctrl-btn" onclick="seekBack()" title="−10s">«</button>
+                <button class="ctrl-play" id="play-btn" onclick="togglePlay()">▶</button>
+                <button class="ctrl-btn" onclick="seekForward()" title="+10s">»</button>
+              </div>
+
+              <div class="volume-row">
+                <span style="color:var(--text-muted);font-size:1rem">🔈</span>
+                <input type="range" class="volume-slider" id="volume-slider" min="0" max="1" step="0.05" value="1">
+                <span style="color:var(--text-muted);font-size:1rem">🔊</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:0.75rem;margin-top:1rem">
+            <button class="btn btn-secondary btn-sm" onclick="toggleFavorite()">
+              <span id="fav-icon">♡</span> <span id="fav-label">Favorite</span>
+            </button>
+            <a href="browse.html?type=music" class="btn btn-ghost btn-sm">← Music Library</a>
+          </div>
+        </div>
+
+        <!-- Right: details + key status -->
+        <div class="track-info-panel">
+          <div id="key-notice" class="api-key-notice" style="display:none">
+            <strong>🔑 API Key Required</strong>
+            Generate an API key in your profile to stream music.
+            <a href="profile.html#apikeys" class="text-teal font-bold">Get API Key →</a>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Track Details</span>
+              <span id="plan-badge-slot"></span>
+            </div>
+            <div id="details-list" style="display:flex;flex-direction:column;gap:0.75rem"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><span class="card-title">🔑 Streaming Access</span></div>
+            <div id="key-status"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><span class="card-title">📝 About This Track</span></div>
+            <p id="track-desc" class="text-muted" style="font-size:0.9rem;line-height:1.7">No description available.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    requireAuth();
+    document.getElementById('navbar').innerHTML = buildNavbar('browse');
+
+    const urlParams = new URLSearchParams(location.search);
+    const contentId = parseInt(urlParams.get('id'));
+    if (!contentId) window.location.href = 'browse.html';
+
+    let content = null;
+    let isFavorite = false;
+    const audio = document.getElementById('audio-el');
+
+    function fmtTime(s) {
+      if (!s || isNaN(s)) return '0:00';
+      const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+      return `${m}:${sec.toString().padStart(2, '0')}`;
+    }
+
+    function detailRow(label, value) {
+      if (!value) return '';
+      return `<div style="display:flex;justify-content:space-between;gap:0.5rem">
+        <span class="text-xs text-muted">${label}</span>
+        <span class="text-sm">${value}</span>
+      </div>`;
+    }
+
+    async function init() {
+      try {
+        content = await api.getContent(contentId);
+        if (content.content_type !== 'music') {
+          window.location.href = `video-player.html?id=${contentId}`;
+          return;
+        }
+        document.title = `${content.title} — ArcticStream`;
+
+        document.getElementById('track-title').textContent = content.title;
+        document.getElementById('track-artist').textContent = content.artist || 'Unknown Artist';
+        document.getElementById('track-meta').textContent = [content.genre, content.release_year].filter(Boolean).join(' · ');
+        document.getElementById('track-desc').textContent = content.description || 'No description available.';
+        document.getElementById('plan-badge-slot').innerHTML = planBadge(content.required_plan);
+
+        document.getElementById('details-list').innerHTML = [
+          detailRow('Artist', content.artist),
+          detailRow('Genre', content.genre),
+          detailRow('Year', content.release_year),
+          detailRow('Duration', formatDuration(content.duration_seconds)),
+          detailRow('Plan Required', content.required_plan),
+          detailRow('Streams', content.view_count),
+        ].join('');
+
+        // Favorites
+        try {
+          const favs = await api.getFavorites();
+          isFavorite = favs.some(f => f.content_id === contentId);
+          updateFavBtn();
+        } catch {}
+
+        // API Key check
+        const apiKey = Auth.getApiKey();
+        const keyStatusEl = document.getElementById('key-status');
+
+        if (!apiKey) {
+          document.getElementById('key-notice').style.display = 'block';
+          document.getElementById('play-btn').disabled = true;
+          keyStatusEl.innerHTML = `<div class="alert alert-error">No API key. <a href="profile.html#apikeys" class="text-teal">Generate one →</a></div>`;
+        } else {
+          keyStatusEl.innerHTML = `
+            <div class="alert alert-success">✓ API key active</div>
+            <div class="text-xs text-muted mt-2">Key: ${apiKey.substring(0, 14)}…</div>`;
+          await setupAudio(apiKey);
+        }
+
+        document.getElementById('loading-state').classList.add('hidden');
+        document.getElementById('player-area').classList.remove('hidden');
+
+      } catch (err) {
+        document.getElementById('loading-state').innerHTML = `
+          <div class="alert alert-error">Failed to load: ${err.message}</div>
+          <a href="browse.html" class="btn btn-secondary mt-4">← Back</a>`;
+      }
+    }
+
+    async function setupAudio(apiKey) {
+      const token = Auth.getToken();
+      const streamUrl = api.streamMusicUrl(contentId);
+
+      try {
+        const res = await fetch(streamUrl, {
+          headers: { 'Authorization': `Bearer ${token}`, 'X-API-Key': apiKey }
+        });
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}));
+          throw new Error(d.detail || `HTTP ${res.status}`);
+        }
+        const blob = await res.blob();
+        audio.src = URL.createObjectURL(blob);
+        audio.load();
+        bindAudioEvents();
+      } catch (err) {
+        document.getElementById('key-notice').style.display = 'block';
+        document.getElementById('key-notice').innerHTML = `<strong>⚠ Streaming Error</strong>${err.message}`;
+        document.getElementById('play-btn').disabled = true;
+      }
+    }
+
+    function bindAudioEvents() {
+      const slider = document.getElementById('progress-slider');
+      const volSlider = document.getElementById('volume-slider');
+
+      audio.addEventListener('loadedmetadata', () => {
+        slider.max = audio.duration;
+        document.getElementById('time-total').textContent = fmtTime(audio.duration);
+      });
+
+      audio.addEventListener('timeupdate', () => {
+        slider.value = audio.currentTime;
+        document.getElementById('time-current').textContent = fmtTime(audio.currentTime);
+        // Save progress every 10s
+        if (Math.floor(audio.currentTime) % 10 === 0 && audio.currentTime > 0) {
+          api.updateProgress(contentId, Math.floor(audio.currentTime), false).catch(() => {});
+        }
+      });
+
+      audio.addEventListener('ended', () => {
+        document.getElementById('play-btn').textContent = '▶';
+        document.getElementById('album-art').classList.remove('spinning');
+        api.updateProgress(contentId, Math.floor(audio.duration || 0), true).catch(() => {});
+      });
+
+      audio.addEventListener('play', () => {
+        document.getElementById('play-btn').textContent = '⏸';
+        document.getElementById('album-art').classList.add('spinning');
+      });
+
+      audio.addEventListener('pause', () => {
+        document.getElementById('play-btn').textContent = '▶';
+        document.getElementById('album-art').classList.remove('spinning');
+      });
+
+      slider.addEventListener('input', () => { audio.currentTime = slider.value; });
+      volSlider.addEventListener('input', () => { audio.volume = volSlider.value; });
+    }
+
+    function togglePlay() {
+      if (audio.paused) audio.play().catch(e => showToast('Playback failed: ' + e.message, 'error'));
+      else audio.pause();
+    }
+
+    function seekBack() { audio.currentTime = Math.max(0, audio.currentTime - 10); }
+    function seekForward() { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 10); }
+
+    function updateFavBtn() {
+      document.getElementById('fav-icon').textContent = isFavorite ? '♥' : '♡';
+      document.getElementById('fav-label').textContent = isFavorite ? 'Unfavorite' : 'Favorite';
+    }
+
+    async function toggleFavorite() {
+      try {
+        if (isFavorite) { await api.removeFavorite(contentId); isFavorite = false; showToast('Removed from favorites', 'info'); }
+        else { await api.addFavorite(contentId); isFavorite = true; showToast('Added to favorites ♥', 'success'); }
+        updateFavBtn();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    init();
+  </script>
+</body>
+</html>

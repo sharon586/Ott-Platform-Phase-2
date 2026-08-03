@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile — ArcticStream</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .profile-layout { display: grid; grid-template-columns: 280px 1fr; gap: 1.5rem; align-items: start; }
+    @media (max-width: 900px) { .profile-layout { grid-template-columns: 1fr; } }
+    .profile-avatar { width: 90px; height: 90px; border-radius: 50%; background: linear-gradient(135deg, var(--teal-600), var(--arctic-600)); display: grid; place-items: center; font-family: var(--font-display); font-size: 2.25rem; font-weight: 700; margin: 0 auto 1rem; border: 3px solid var(--border-hover); }
+    .profile-name { font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .profile-email { font-size: 0.825rem; color: var(--text-secondary); }
+    .profile-role { display: inline-flex; align-items: center; gap: 4px; margin-top: 0.5rem; padding: 3px 10px; border-radius: 100px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
+    .sidebar-nav { margin-top: 1.25rem; display: flex; flex-direction: column; gap: 2px; }
+    .sidebar-nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--radius-sm); cursor: pointer; font-size: 0.875rem; font-weight: 500; color: var(--text-secondary); transition: all 0.2s; border: none; background: none; width: 100%; text-align: left; }
+    .sidebar-nav-item:hover { color: var(--teal-400); background: var(--teal-glow); }
+    .sidebar-nav-item.active { color: var(--teal-400); background: var(--teal-glow); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .api-key-revealed { background: var(--arctic-900); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.75rem 1rem; font-family: monospace; font-size: 0.85rem; color: var(--teal-400); word-break: break-all; margin: 0.75rem 0; }
+    .key-row { display: flex; align-items: center; justify-content: space-between; padding: 0.875rem 0; border-bottom: 1px solid var(--border); gap: 1rem; }
+    .key-row:last-child { border-bottom: none; }
+    .key-info { flex: 1; min-width: 0; }
+    .key-name { font-weight: 600; font-size: 0.9rem; margin-bottom: 2px; }
+    .key-prefix { font-family: monospace; font-size: 0.8rem; color: var(--text-muted); }
+    .media-list-item { display: flex; align-items: center; gap: 1rem; padding: 0.875rem 0; border-bottom: 1px solid rgba(45,212,191,0.07); }
+    .media-list-item:last-child { border-bottom: none; }
+    .media-thumb { width: 64px; height: 44px; border-radius: 6px; background: linear-gradient(135deg, var(--arctic-700), var(--arctic-600)); display: grid; place-items: center; font-size: 1.5rem; flex-shrink: 0; }
+    .media-info { flex: 1; min-width: 0; }
+    .media-title { font-weight: 600; font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .media-meta { font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(2,11,20,0.8); backdrop-filter: blur(4px); z-index: 200; display: none; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--arctic-850); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 2rem; max-width: 520px; width: 100%; box-shadow: 0 20px 60px rgba(2,11,20,0.8); position: relative; animation: slideUp 0.2s ease; }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .modal-close { position: absolute; top: 1rem; right: 1rem; background: var(--surface-3); border: none; color: var(--text-secondary); width: 32px; height: 32px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; font-size: 1rem; transition: all 0.2s; }
+    .modal-close:hover { color: var(--text-primary); }
+    /* Network error */
+    .network-bar { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.2); border-radius: var(--radius-sm); padding: 0.75rem 1rem; display: none; align-items: center; gap: 0.75rem; margin-bottom: 1rem; font-size: 0.875rem; }
+    .network-bar.visible { display: flex; }
+  </style>
+</head>
+<body>
+  <div id="navbar"></div>
+  <div class="main-content">
+    <div class="page-header">
+      <h1 class="page-title">My Profile</h1>
+      <p class="page-subtitle">Manage your account, API keys, watch history and favorites</p>
+    </div>
+
+    <div class="profile-layout">
+      <!-- Sidebar -->
+      <div>
+        <div class="card" style="text-align:center">
+          <div class="profile-avatar" id="sidebar-avatar">U</div>
+          <div class="profile-name" id="sidebar-name">Loading…</div>
+          <div class="profile-email" id="sidebar-email"></div>
+          <div id="sidebar-role" class="profile-role tag tag-teal">user</div>
+        </div>
+        <div class="card" style="margin-top:1rem">
+          <div class="sidebar-nav">
+            <button class="sidebar-nav-item active" onclick="switchTab('overview')">👤 Overview</button>
+            <button class="sidebar-nav-item" onclick="switchTab('history')">🕒 Watch History</button>
+            <button class="sidebar-nav-item" onclick="switchTab('favorites')">♥ Favorites</button>
+            <button class="sidebar-nav-item" id="tab-apikeys-btn" onclick="switchTab('apikeys')">🔑 API Keys</button>
+            <button class="sidebar-nav-item" onclick="switchTab('edit')">✏ Edit Profile</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main panels -->
+      <div>
+        <!-- Overview -->
+        <div class="tab-panel active" id="panel-overview">
+          <div class="card">
+            <div class="card-header"><span class="card-title">Account Overview</span></div>
+            <div class="network-bar" id="overview-network"><span>⚠</span><span>Could not load data. <button class="btn btn-ghost btn-sm" onclick="loadOverview()">Retry</button></span></div>
+            <div class="stats-grid" id="overview-stats" style="margin-bottom:1.25rem">
+              <div class="loading-overlay"><div class="spinner"></div></div>
+            </div>
+            <hr class="divider">
+            <div id="overview-sub" class="text-muted text-sm">Loading subscription…</div>
+          </div>
+        </div>
+
+        <!-- Watch History -->
+        <div class="tab-panel" id="panel-history">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Watch History</span>
+              <span id="history-count" class="text-muted text-sm"></span>
+            </div>
+            <div class="network-bar" id="history-network"><span>⚠</span><span>Could not load history. <button class="btn btn-ghost btn-sm" onclick="loadHistory()">Retry</button></span></div>
+            <div id="history-list"><div class="loading-overlay"><div class="spinner"></div></div></div>
+          </div>
+        </div>
+
+        <!-- Favorites -->
+        <div class="tab-panel" id="panel-favorites">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Favorites</span>
+              <span id="favorites-count" class="text-muted text-sm"></span>
+            </div>
+            <div class="network-bar" id="favorites-network"><span>⚠</span><span>Could not load favorites. <button class="btn btn-ghost btn-sm" onclick="loadFavorites()">Retry</button></span></div>
+            <div id="favorites-list"><div class="loading-overlay"><div class="spinner"></div></div></div>
+          </div>
+        </div>
+
+        <!-- API Keys -->
+        <div class="tab-panel" id="panel-apikeys">
+          <div class="card" style="margin-bottom:1rem">
+            <div class="card-header">
+              <span class="card-title">🔑 API Keys</span>
+              <button class="btn btn-primary btn-sm" onclick="openGenerateModal()">+ Generate Key</button>
+            </div>
+            <div class="alert alert-info" style="margin-bottom:1rem">
+              API keys authenticate your streaming requests. Keep them secret — each key grants full streaming access to your account.
+            </div>
+            <div class="network-bar" id="keys-network"><span>⚠</span><span>Could not load keys. <button class="btn btn-ghost btn-sm" onclick="loadApiKeys()">Retry</button></span></div>
+            <div id="api-keys-list"><div class="loading-overlay"><div class="spinner"></div></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><span class="card-title">Active Streaming Key</span></div>
+            <p class="text-muted text-sm" style="margin-bottom:0.875rem">Paste your full API key here to activate streaming in this browser session.</p>
+            <div style="display:flex;gap:0.75rem">
+              <input type="text" id="active-key-input" class="form-control" placeholder="ott_xxxxxxxxxxxxxxxx…">
+              <button class="btn btn-primary" onclick="setActiveKey()">Set Key</button>
+            </div>
+            <div id="active-key-status" style="margin-top:0.75rem"></div>
+          </div>
+        </div>
+
+        <!-- Edit Profile -->
+        <div class="tab-panel" id="panel-edit">
+          <div class="card">
+            <div class="card-header"><span class="card-title">Edit Profile</span></div>
+            <div id="edit-alert"></div>
+            <form id="edit-form">
+              <div class="form-group">
+                <label class="form-label">Full Name</label>
+                <input type="text" id="edit-fullname" class="form-control" placeholder="Your full name">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Avatar URL</label>
+                <input type="url" id="edit-avatar" class="form-control" placeholder="https://…">
+                <div class="form-hint">Direct link to a profile image</div>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Changes</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generate Key Modal -->
+  <div class="modal-overlay" id="gen-modal">
+    <div class="modal">
+      <button class="modal-close" onclick="closeModal()">✕</button>
+      <h2 style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;margin-bottom:0.5rem">Generate API Key</h2>
+      <p class="text-muted text-sm" style="margin-bottom:1.25rem">Give your key a name to identify it (e.g. "Home PC", "Mobile App").</p>
+      <div id="gen-modal-content">
+        <div class="form-group">
+          <label class="form-label">Key Name</label>
+          <input type="text" id="key-name-input" class="form-control" placeholder="e.g. My Laptop" value="Default Key">
+        </div>
+        <button class="btn btn-primary btn-full" onclick="generateKey()">Generate API Key</button>
+      </div>
+      <div id="gen-modal-result" class="hidden">
+        <div class="alert alert-success">✓ API key generated! Copy it now — it won't be shown again.</div>
+        <div class="api-key-revealed" id="revealed-key"></div>
+        <button class="btn btn-secondary btn-full" onclick="copyKey()">Copy Key</button>
+        <button class="btn btn-ghost btn-full" style="margin-top:0.5rem" onclick="closeModal()">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+  <script src="../js/api.js"></script>
+  <script>
+    requireAuth();
+    document.getElementById('navbar').innerHTML = buildNavbar('');
+
+    const hash = location.hash.replace('#', '');
+    if (['overview','history','favorites','apikeys','edit'].includes(hash)) switchTab(hash);
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
+      document.querySelectorAll('.sidebar-nav-item').forEach(function(b) { b.classList.remove('active'); });
+      document.getElementById('panel-' + tab).classList.add('active');
+      document.querySelector('[onclick="switchTab(\'' + tab + '\')"]').classList.add('active');
+      history.replaceState(null, '', '#' + tab);
+      loadTabData(tab);
+    }
+
+    function showNetworkErr(id) { document.getElementById(id + '-network').classList.add('visible'); }
+    function hideNetworkErr(id) { document.getElementById(id + '-network').classList.remove('visible'); }
+
+    function loadTabData(tab) {
+      if (tab === 'overview') loadOverview();
+      if (tab === 'history') loadHistory();
+      if (tab === 'favorites') loadFavorites();
+      if (tab === 'apikeys') loadApiKeys();
+      if (tab === 'edit') loadEditForm();
+    }
+
+    async function loadUserInfo() {
+      try {
+        const user = Auth.getUser() || await api.me();
+        Auth.setUser(user);
+        document.getElementById('sidebar-avatar').textContent = (user.full_name || user.username || 'U')[0].toUpperCase();
+        document.getElementById('sidebar-name').textContent = user.full_name || user.username;
+        document.getElementById('sidebar-email').textContent = user.email;
+        document.getElementById('sidebar-role').textContent = user.role;
+        document.getElementById('sidebar-role').className = 'profile-role tag ' + (user.role === 'admin' ? 'tag-gold' : 'tag-teal');
+      } catch(e) {}
+    }
+
+    async function loadOverview() {
+      hideNetworkErr('overview');
+      try {
+        const [user, sub, history, favs] = await Promise.all([api.me(), api.getMySubscription(), api.getHistory(), api.getFavorites()]);
+        document.getElementById('overview-stats').innerHTML =
+          '<div class="stat-card"><div class="stat-value">' + sub.plan.charAt(0).toUpperCase() + sub.plan.slice(1) + '</div><div class="stat-label">Current Plan</div></div>' +
+          '<div class="stat-card"><div class="stat-value">' + history.length + '</div><div class="stat-label">Watched</div></div>' +
+          '<div class="stat-card"><div class="stat-value">' + favs.length + '</div><div class="stat-label">Favorites</div></div>' +
+          '<div class="stat-card"><div class="stat-value">' + formatDate(user.created_at) + '</div><div class="stat-label">Member Since</div></div>';
+        document.getElementById('overview-sub').innerHTML =
+          'Subscription: <strong>' + sub.plan + '</strong> · ' +
+          (sub.is_paused ? '<span style="color:#f59e0b">⏸ Paused</span>' : sub.is_active ? '<span style="color:var(--success)">Active</span>' : '<span style="color:var(--error)">Inactive</span>') +
+          (sub.expires_at ? ' · Expires ' + formatDate(sub.expires_at) : '');
+      } catch(err) {
+        document.getElementById('overview-stats').innerHTML = '';
+        showNetworkErr('overview');
+      }
+    }
+
+    async function loadHistory() {
+      hideNetworkErr('history');
+      const list = document.getElementById('history-list');
+      try {
+        const history = await api.getHistory();
+        document.getElementById('history-count').textContent = history.length + ' items';
+        if (!history.length) { list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🕒</div><h3>No history yet</h3><p>Start watching to see your history here</p></div>'; return; }
+        list.innerHTML = history.map(function(h) {
+          const pct = h.content?.duration_seconds ? Math.min(100, Math.round(h.progress_seconds / h.content.duration_seconds * 100)) : 0;
+          return '<div class="media-list-item">' +
+            '<div class="media-thumb">' + typeIcon(h.content?.content_type) + '</div>' +
+            '<div class="media-info"><div class="media-title">' + (h.content?.title || 'Unknown') + '</div>' +
+            '<div class="media-meta">' + (h.content?.content_type || '') + ' · ' + formatDate(h.watched_at) + ' · ' + formatDuration(h.progress_seconds) + ' watched</div>' +
+            (h.content?.duration_seconds ? '<div class="progress-bar"><div class="progress-fill" style="width:' + pct + '%"></div></div>' : '') +
+            '</div>' +
+            '<div style="display:flex;gap:0.5rem;flex-shrink:0">' +
+            '<a href="' + (h.content?.content_type === 'music' ? 'music-player' : 'video-player') + '.html?id=' + h.content_id + '" class="btn btn-secondary btn-sm">▶ Play</a>' +
+            '<button class="btn btn-danger btn-sm" onclick="deleteHistory(' + h.id + ',this)">✕</button>' +
+            '</div></div>';
+        }).join('');
+      } catch(err) {
+        list.innerHTML = '';
+        showNetworkErr('history');
+      }
+    }
+
+    async function deleteHistory(id, btn) {
+      btn.disabled = true;
+      try { await api.deleteHistory(id); showToast('Removed', 'info'); loadHistory(); }
+      catch(err) { showToast(err.message, 'error'); btn.disabled = false; }
+    }
+
+    async function loadFavorites() {
+      hideNetworkErr('favorites');
+      const list = document.getElementById('favorites-list');
+      try {
+        const favs = await api.getFavorites();
+        document.getElementById('favorites-count').textContent = favs.length + ' items';
+        if (!favs.length) { list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">♡</div><h3>No favorites yet</h3><p>Heart content while watching to save it here</p></div>'; return; }
+        list.innerHTML = favs.map(function(f) {
+          return '<div class="media-list-item">' +
+            '<div class="media-thumb">' + typeIcon(f.content?.content_type) + '</div>' +
+            '<div class="media-info"><div class="media-title">' + (f.content?.title || 'Unknown') + '</div>' +
+            '<div class="media-meta">' + (f.content?.content_type || '') + ' · Added ' + formatDate(f.added_at) + '</div></div>' +
+            '<div style="display:flex;gap:0.5rem;flex-shrink:0">' +
+            '<a href="' + (f.content?.content_type === 'music' ? 'music-player' : 'video-player') + '.html?id=' + f.content_id + '" class="btn btn-secondary btn-sm">▶ Play</a>' +
+            '<button class="btn btn-danger btn-sm" onclick="removeFav(' + f.content_id + ',this)">✕</button>' +
+            '</div></div>';
+        }).join('');
+      } catch(err) {
+        list.innerHTML = '';
+        showNetworkErr('favorites');
+      }
+    }
+
+    async function removeFav(id, btn) {
+      btn.disabled = true;
+      try { await api.removeFavorite(id); showToast('Removed from favorites', 'info'); loadFavorites(); }
+      catch(err) { showToast(err.message, 'error'); btn.disabled = false; }
+    }
+
+    async function loadApiKeys() {
+      hideNetworkErr('keys');
+      const list = document.getElementById('api-keys-list');
+      const activeKey = Auth.getApiKey();
+      if (activeKey) {
+        document.getElementById('active-key-input').value = activeKey;
+        document.getElementById('active-key-status').innerHTML = '<div class="alert alert-success">✓ An API key is currently active in this session</div>';
+      }
+      try {
+        const keys = await api.listApiKeys();
+        if (!keys.length) { list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔑</div><h3>No API keys</h3><p>Generate a key to start streaming content</p></div>'; return; }
+        list.innerHTML = keys.map(function(k) {
+          const isExpired = k.expires_at && new Date(k.expires_at) < new Date();
+          return '<div class="key-row">' +
+            '<div class="key-info">' +
+            '<div class="key-name">' + k.name +
+            (!k.is_active ? '<span class="tag tag-red" style="font-size:0.7rem;margin-left:6px">Revoked</span>' : '') +
+            (isExpired ? '<span class="tag tag-red" style="font-size:0.7rem;margin-left:6px">Expired</span>' : '') +
+            '</div>' +
+            '<div class="key-prefix">' + k.key_prefix + '… · Created ' + formatDate(k.created_at) +
+            (k.expires_at ? ' · Expires ' + formatDate(k.expires_at) : '') + '</div>' +
+            (k.last_used_at ? '<div class="text-xs text-muted">Last used: ' + formatDate(k.last_used_at) + '</div>' : '') +
+            '</div>' +
+            (k.is_active && !isExpired ? '<button class="btn btn-danger btn-sm" onclick="revokeKey(' + k.id + ',this)">Revoke</button>' : '') +
+            '</div>';
+        }).join('');
+      } catch(err) {
+        list.innerHTML = '';
+        showNetworkErr('keys');
+      }
+    }
+
+    function openGenerateModal() {
+      document.getElementById('gen-modal').classList.add('open');
+      document.getElementById('gen-modal-content').classList.remove('hidden');
+      document.getElementById('gen-modal-result').classList.add('hidden');
+    }
+    function closeModal() { document.getElementById('gen-modal').classList.remove('open'); loadApiKeys(); }
+
+    async function generateKey() {
+      const name = document.getElementById('key-name-input').value || 'Default Key';
+      try {
+        const key = await api.generateApiKey(name);
+        document.getElementById('revealed-key').textContent = key.raw_key;
+        document.getElementById('gen-modal-content').classList.add('hidden');
+        document.getElementById('gen-modal-result').classList.remove('hidden');
+        Auth.setApiKey(key.raw_key);
+        document.getElementById('active-key-input').value = key.raw_key;
+        document.getElementById('active-key-status').innerHTML = '<div class="alert alert-success">✓ Key automatically set as active</div>';
+      } catch(err) { showToast(err.message, 'error'); }
+    }
+
+    function copyKey() {
+      const key = document.getElementById('revealed-key').textContent;
+      navigator.clipboard.writeText(key).then(function() { showToast('API key copied!', 'success'); });
+    }
+
+    async function revokeKey(id, btn) {
+      if (!confirm('Revoke this API key? This cannot be undone.')) return;
+      btn.disabled = true;
+      try { await api.revokeApiKey(id); showToast('API key revoked', 'info'); loadApiKeys(); }
+      catch(err) { showToast(err.message, 'error'); btn.disabled = false; }
+    }
+
+    function setActiveKey() {
+      const val = document.getElementById('active-key-input').value.trim();
+      if (!val) { showToast('Enter a valid API key', 'error'); return; }
+      Auth.setApiKey(val);
+      document.getElementById('active-key-status').innerHTML = '<div class="alert alert-success">✓ API key set for this session. You can now stream content.</div>';
+      showToast('API key activated!', 'success');
+    }
+
+    async function loadEditForm() {
+      const user = Auth.getUser() || await api.me();
+      document.getElementById('edit-fullname').value = user.full_name || '';
+      document.getElementById('edit-avatar').value = user.avatar_url || '';
+    }
+
+    document.getElementById('edit-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const alertEl = document.getElementById('edit-alert');
+      try {
+        const updated = await api.updateMe({
+          full_name: document.getElementById('edit-fullname').value || undefined,
+          avatar_url: document.getElementById('edit-avatar').value || undefined,
+        });
+        Auth.setUser(updated);
+        loadUserInfo();
+        alertEl.innerHTML = '<div class="alert alert-success">✓ Profile updated</div>';
+        showToast('Profile updated!', 'success');
+      } catch(err) {
+        if (!err.status || err.message.includes('fetch')) {
+          alertEl.innerHTML = '<div class="alert alert-error">⚠ Network error. Please check your connection and try again.</div>';
+        } else {
+          alertEl.innerHTML = '<div class="alert alert-error">✕ ' + err.message + '</div>';
+        }
+      }
+    });
+
+    loadUserInfo();
+    loadOverview();
+  </script>
+</body>
+</html>
